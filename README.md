@@ -76,3 +76,15 @@ Install express_bridge_stock in the Phase 4 lab with empty inventory. Copy STLOC
 The test compares all 50 SKU/location pairs against stock quants and opening valuation layers, including zero rows, then checks product totals and company-wide average costs. The local stock_check.csv separates the source unit price from the implied opening cost per location. For negative quantities with zero UNITPR, signed LOCVAL divided by LOCBAL supplies the initial cost. Review shortages and unit mappings before further use.
 
 This is a one-time opening balance import. Repeats check the same snapshot without adding moves. The location calculation only covers opening layers, not subsequent transfers. No cron is enabled for stock.
+
+## Phase 6 | Express Desktop
+
+ติดตั้ง express_desktop หลัง Phase 5 แล้วเปิด Express Desktop จากเมนูแอป Odoo 18 หรือไปที่ /odoo/express-desktop ด้วยผู้ใช้กลุ่ม Settings
+
+เมนูซ้ายเปิดภาพรวม ใบขาย ใบซื้อ สต็อกแยกคลัง สินค้า ลูกค้า และผู้จำหน่าย กดแถวเพื่อเปิดรายละเอียดในแท็บใหม่ กด × เพื่อปิดแท็บ คำค้นและตัวกรองจะอยู่จนปิดแท็บหรือโหลดหน้าเว็บใหม่ ปุ่มอัปเดตอ่านข้อมูลล่าสุดจาก Odoo เท่านั้น ไม่มีการสั่งซิงค์ DBF หรือบันทึกบัญชี
+
+### Desktop workspace
+
+Install express_desktop after Phase 5. Open the app as a Settings user. This Thai, read-only Odoo client action shows imported company-currency drafts, products and contacts for the current company. Warehouse counts use internal quants under EX01 and EX02. Cost is the company average. Tabs live in memory while this action is open. Refresh reads Odoo without running an import.
+
+For the sample database, call check_desktop(page) from verify_desktop.py with an authenticated synchronous Playwright page at /odoo/express-desktop. The test opens lists and details, checks warehouse totals and shortages, closes an invoice, and returns to the filtered stock tab. Playwright is only needed for this browser test.
