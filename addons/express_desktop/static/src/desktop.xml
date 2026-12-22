@@ -63,17 +63,24 @@
      <h4><t t-esc="r.name"/><em t-if="r.lines" t-esc="r.cancelled ? 'ยกเลิกแล้ว' : 'Draft'"/></h4>
      <div class="tools" t-if="r.lines and r.local">
       <span t-if="r.picking"><t t-esc="r.warehouse"/> · <t t-esc="r.picking"/></span>
-      <b class="transfer-done" t-if="r.picking and !r.returned"><i class="fa fa-check-circle"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าแล้ว':'รับสินค้าแล้ว'"/> · <t t-esc="r.warehouse"/></b>
+      <b class="transfer-done" t-if="r.picking and !r.returned and !r.credits"><i class="fa fa-check-circle"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าแล้ว':'รับสินค้าแล้ว'"/> · <t t-esc="r.warehouse"/></b>
       <b class="return-done" t-if="r.returned">คืนแล้ว · <t t-esc="r.returned"/></b>
-      <t t-if="state.data.transfer and !r.cancelled">
+      <t t-if="state.data.transfer and !r.cancelled and !r.credits">
        <button t-if="!r.picking" class="primary transfer-start" t-att-disabled="state.busy" t-on-click="() => { state.error=''; state.transfer={doc:r,kind:tab.kind,warehouse:''}; }">
         <i class="fa fa-cubes"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าออกจากคลัง':'รับสินค้าเข้าคลัง'"/>
        </button>
        <button t-elif="!r.returned" class="refresh return-start" t-att-disabled="state.busy" t-on-click="() => this.startReverse(r,'return')"><i class="fa fa-undo"/> <t t-esc="tab.kind==='sales'?'รับคืนจากลูกค้า':'คืนผู้จำหน่าย'"/></button>
        <button class="refresh neg cancel-start" t-att-disabled="state.busy" t-on-click="() => this.startReverse(r,'cancel')">ยกเลิกเอกสาร</button>
       </t>
+      <button t-if="state.data.transfer and !r.cancelled and r.picking and !r.returned and r.lines.some(l=>(l.credited || 0) lt l.qty)" class="primary credit-start" t-att-disabled="state.busy" t-on-click="() => this.startCredit(r)">เลือกจำนวนคืน + ใบลดหนี้</button>
      </div>
-     <p t-if="r.lines and !r.local">เอกสารนำเข้า · ปิดการเคลื่อนไหวสต็อกเพื่อป้องกันการนับซ้ำ</p>
+     <div class="tools" t-if="r.credits"><b>ใบลดหนี้ที่เกี่ยวข้อง</b>
+      <button class="refresh" t-foreach="r.credits" t-as="code" t-key="code" t-on-click="() => this.open('credits',state.data.credits.find(c=>c.code===code))" t-esc="code"/>
+      <span t-if="r.lines.every(l=>l.credited===l.qty)">คืนครบแล้ว</span>
+     </div>
+     <p class="credit-summary" t-if="r.credits">ลดหนี้สะสม <b t-esc="money(creditSum(r))"/> บาท · ยอดหลังลดหนี้ <b t-esc="money(r.amount-creditSum(r))"/> บาท</p>
+     <p t-if="r.source">อ้างอิง <b t-esc="r.source"/> · ใบคืนสินค้า <b t-esc="r.returned"/></p>
+     <p t-if="r.lines and !r.local and !r.source">เอกสารนำเข้า · ปิดการเคลื่อนไหวสต็อกเพื่อป้องกันการนับซ้ำ</p>
      <p t-if="r.return_reason">เหตุผลที่คืน · <t t-esc="r.return_reason"/><span t-if="r.adjustment"> · ปรับมูลค่าสต็อก <t t-esc="money(r.adjustment)"/> บาท</span></p>
      <p t-if="r.cancel_reason" class="cancelled-reason">เหตุผลที่ยกเลิก · <t t-esc="r.cancel_reason"/></p>
      <div class="facts"><div t-foreach="columns" t-as="c" t-key="c"><small t-esc="labels[c]"/><b t-esc="show(r,c)"/></div></div>
@@ -160,6 +167,28 @@
      <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
      <div class="tools"><button type="button" t-on-click="() => state.reverse=null">กลับ</button>
       <button class="primary" type="submit" t-att-disabled="!rev.reason.trim()" t-esc="rev.action==='cancel'?'ยืนยันยกเลิกเอกสาร':'ยืนยันคืนสินค้า'"/></div>
+    </fieldset>
+   </form>
+  </div>
+  <div class="draft-shade" t-if="state.credit">
+   <t t-set="cn" t-value="state.credit"/>
+   <form role="dialog" aria-modal="true" aria-label="คืนสินค้าและออกใบลดหนี้" t-on-submit.prevent="confirmCredit">
+    <fieldset t-att-disabled="state.busy">
+     <h4>คืนสินค้าและออกใบลดหนี้ <em>Draft</em></h4>
+     <p><b t-esc="cn.doc.code"/> · <t t-esc="cn.doc.name"/> · <t t-esc="tab.kind==='sales'?'รับคืนเข้า':'ส่งคืนจาก'"/> <b t-esc="cn.doc.warehouse"/></p>
+     <table><thead><tr><th>สินค้า</th><th>ตามใบ</th><th>คืนแล้ว</th><th>คืนได้</th><th>คืนครั้งนี้</th><th>ก่อน VAT</th></tr></thead>
+      <tbody><tr t-foreach="cn.lines" t-as="l" t-key="l.line_id">
+       <td t-esc="l.name"/><td t-esc="l.qty"/><td t-esc="l.credited || 0"/><td t-esc="l.remaining"/>
+       <td><input name="take" type="number" min="0" step="0.01" t-att-max="l.remaining" t-att-disabled="!l.remaining" t-model="l.take" t-att-aria-label="l.name"/></td>
+       <td t-esc="money(l.price*l.take*(1-l.discount/100))"/>
+      </tr></tbody>
+     </table>
+     <div class="tools"><span>ก่อนภาษี <b t-esc="money(creditEstimate.base)"/></span><span>VAT 7% <b t-esc="money(creditEstimate.vat)"/></span><span>ประมาณการรวม <b t-esc="money(creditEstimate.total)"/> บาท</span></div>
+     <p class="notice">ใส่ 0 เพื่อข้ามรายการ ยืนยันแล้วสต็อกเปลี่ยนทันที ใบเดิมและใบลดหนี้ยังเป็นฉบับร่าง ไม่มีการคืนเงิน</p>
+     <p><label style="display:block">เหตุผลในการคืน<input required="required" name="reason" maxlength="200" t-model="cn.reason"/></label></p>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.credit=null">กลับ</button>
+      <button type="submit" class="primary" t-att-disabled="!cn.reason.trim() or !cn.lines.some(l=>l.take gt 0)">ยืนยันคืนและสร้างใบลดหนี้</button></div>
     </fieldset>
    </form>
   </div>

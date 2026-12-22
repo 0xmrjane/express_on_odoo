@@ -12,6 +12,7 @@ class Desktop extends Component {
             home: ["ภาพรวม", "th-large"], sales: ["ใบขาย", "file-text-o"],
             bills: ["ใบซื้อ", "shopping-cart"], stock: ["สต็อกแยกคลัง", "cubes"],
             products: ["สินค้า", "cube"], customers: ["ลูกค้า", "users"], vendors: ["ผู้จำหน่าย", "truck"],
+            credits: ["ใบลดหนี้", "file-o"],
             cancelled: ["รายการยกเลิก", "ban"],
         };
         this.labels = {code:"รหัส", name:"ชื่อ", date:"วันที่", amount:"ยอดสุทธิ", base:"ก่อนภาษี",
@@ -34,6 +35,43 @@ class Desktop extends Component {
     get estimate() {
         return this.state.form.lines.reduce((sum,l) =>
             sum + Math.round(l.qty*l.price*(100-l.discount))/100, 0);
+    }
+    creditSum(doc) {
+        return this.state.data.credits.filter(c => doc.credits.includes(c.code))
+            .reduce((sum, c) => sum + c.amount, 0);
+    }
+    startCredit(doc) {
+        this.state.error = "";
+        this.state.credit = {doc, reason:"", lines:doc.lines.map(l => ({
+            ...l, remaining:Number((l.qty - (l.credited || 0)).toFixed(2)), take:0,
+        }))};
+    }
+    get creditEstimate() {
+        let base = 0, vat = 0;
+        for (const l of this.state.credit.lines) {
+            const cents = Math.round(l.price * Number(l.take) * (100 - l.discount));
+            base += cents;
+            vat += Math.round(cents * 0.07);
+        }
+        return {base:base/100, vat:vat/100, total:(base+vat)/100};
+    }
+    async confirmCredit() {
+        if (this.state.busy) return;
+        const {doc, lines, reason} = this.state.credit;
+        const selected = lines.filter(l => Number(l.take)>0).map(l => ({id:l.line_id, qty:Number(l.take)}));
+        if (!selected.length) return;
+        this.state.busy = true;
+        this.state.error = "";
+        try {
+            const id = await this.orm.call("express.bridge", "desktop_credit", [doc.id, doc.version, selected, reason]);
+            this.state.credit = null;
+            await this.reload();
+            const credit = this.state.data.credits.find(r => r.id === id);
+            if (credit) this.open("credits", credit);
+        } catch (e) {
+            if (!this.state.credit) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
     }
     startReverse(doc, action) {
         this.state.error = "";
@@ -115,7 +153,7 @@ class Desktop extends Component {
         if (t.key === this.state.active) this.state.active = this.state.tabs[i-1].key;
     }
     get columns() {
-        if (["sales","bills","cancelled"].includes(this.tab.kind)) return ["code","date","name","base","tax","amount"];
+        if (["sales","bills","cancelled","credits"].includes(this.tab.kind)) return ["code","date","name","base","tax","amount"];
         if (this.tab.kind === "stock") return ["loc","code","name","qty","cost"];
         if (this.tab.kind === "products") return ["code","name","qty","cost"];
         return ["code","name","phone","address"];

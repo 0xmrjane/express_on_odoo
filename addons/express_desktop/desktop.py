@@ -5,9 +5,17 @@ from odoo.exceptions import UserError
 from odoo.exceptions import AccessError
 
 
+class AccountMoveLine(models.Model):
+    _inherit = "account.move.line"
+
+    express_source_line_id = fields.Many2one(
+        "account.move.line", copy=False, readonly=True, ondelete="restrict")
+
+
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    express_credit_count = fields.Integer(copy=False, readonly=True)
     express_return_id = fields.Many2one("stock.picking", copy=False, readonly=True,
                                         check_company=True, ondelete="restrict")
     express_return_reason = fields.Char(copy=False, readonly=True)
@@ -41,7 +49,7 @@ class Desktop(models.AbstractModel):
         products = records("product.template", "stmas_")
         data["products"] = [dict(id=p.id, code=p.default_code, name=p.name,
                                  qty=p.qty_available, cost=p.standard_price) for p in products]
-        data["editable"] = (self.env.cr.dbname in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9")
+        data["editable"] = (self.env.cr.dbname in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9", "express_bridge_lab_p10")
                             and company.currency_id.name == "THB"
                             and self.env.user.has_group("account.group_account_invoice"))
         data["transfer"] = data["editable"] and self.env.user.has_group("stock.group_stock_user")
@@ -61,13 +69,31 @@ class Desktop(models.AbstractModel):
                               partner=m.partner_id.id, due=m.invoice_date_due,
                               version=m.write_date.isoformat(), local=m.express_desktop_entry, code=m.ref, name=m.partner_id.name, date=m.invoice_date,
                               base=m.amount_untaxed, tax=m.amount_tax, amount=m.amount_total,
-                              lines=[dict(product=l.product_id.product_tmpl_id.id, price=l.price_unit,
+                              lines=[dict(line_id=l.id, product=l.product_id.product_tmpl_id.id, price=l.price_unit,
                                           discount=l.discount, name=l.product_id.display_name, qty=l.quantity,
                                           amount=l.price_subtotal) for l in m.invoice_line_ids
                                      if l.display_type == "product"])
                          for m in docs.sorted("invoice_date", reverse=True)]
             data[key] = [d for d in invoices if not d["cancelled"]]
             data["cancelled"].extend(d for d in invoices if d["cancelled"])
+        data["credits"] = []
+        sources = {r["id"]: r for r in data["sales"] + data["bills"]}
+        credits = self.env["account.move"].search(domain + [
+            ("move_type", "in", ["out_refund", "in_refund"]), ("state", "=", "draft"),
+            ("express_return_id", "!=", False), ("reversed_entry_id", "in", list(sources))])
+        for c in credits:
+            source = sources[c.reversed_entry_id.id]
+            source.setdefault("credits", []).append(c.ref)
+            for line in c.invoice_line_ids:
+                for item in source["lines"]:
+                    if item["line_id"] == line.express_source_line_id.id:
+                        item["credited"] = round(item.get("credited", 0) + line.quantity, 2)
+            data["credits"].append(dict(id=c.id, code=c.ref, name=c.partner_id.name,
+                source=source["code"], date=c.invoice_date, base=c.amount_untaxed,
+                tax=c.amount_tax, amount=c.amount_total, returned=c.express_return_id.name,
+                return_reason=c.express_return_reason, adjustment=c.express_return_adjustment,
+                lines=[dict(name=l.product_id.display_name, qty=l.quantity, amount=l.price_subtotal)
+                       for l in c.invoice_line_ids]))
         data["stock"] = []
         for wh in self.env["stock.warehouse"].search(domain + [("code", "in", ["EX01", "EX02"])], order="code"):
             data["warehouses"].append(wh.code)
@@ -167,7 +193,7 @@ class Desktop(models.AbstractModel):
         if (not env.user.has_group("base.group_system")
                 or not env.user.has_group("stock.group_stock_user")
                 or not env.user.has_group("account.group_account_invoice")
-                or env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9")
+                or env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9", "express_bridge_lab_p10")
                 or env.company.currency_id.name != "THB"):
             raise AccessError("Inventory and billing access in the THB lab required")
         if warehouse not in ("EX01", "EX02") or kind not in ("sales", "bills"):
