@@ -14,7 +14,7 @@ class DesktopCredits(models.AbstractModel):
         """Return only the selected quantities and create the linked draft in one transaction."""
         env = self.env
         if (env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8",
-                                  "express_bridge_lab_p9", "express_bridge_lab_p10")
+                                  "express_bridge_lab_p9", "express_bridge_lab_p10", "express_bridge_lab_p11")
                 or env.company.currency_id.name != "THB"
                 or not all(env.user.has_group(g) for g in (
                     "base.group_system", "account.group_account_invoice", "stock.group_stock_user"))):
@@ -35,7 +35,8 @@ class DesktopCredits(models.AbstractModel):
         env.cr.execute("SELECT id FROM account_move WHERE id=%s FOR UPDATE", [doc.id])
         if doc.posted_before or doc.payment_ids or doc.write_date.isoformat() != version:
             raise UserError(_("Draft changed. Refresh and review the remaining quantities."))
-        credits = model.search([("reversed_entry_id", "=", doc.id)])
+        history = model.search([("reversed_entry_id", "=", doc.id)])
+        credits = history.filtered(lambda c: c.state != "cancel")
         kind = "out_refund" if doc.move_type == "out_invoice" else "in_refund"
         if (len(credits) != doc.express_credit_count
                 or any(c.state != "draft" or c.move_type != kind or c.partner_id != doc.partner_id
@@ -87,7 +88,7 @@ class DesktopCredits(models.AbstractModel):
         with env.cr.savepoint():
             reverse, adjustment = self._reverse_stock(
                 doc, doc.express_stock_picking_id, reason.strip(), selected, credits.express_return_id)
-            number = len(credits) + 1
+            number = len(history) + 1
             credit = model.with_context(tracking_disable=True).create(dict(
                 move_type=kind, reversed_entry_id=doc.id, partner_id=doc.partner_id.id,
                 currency_id=doc.currency_id.id, journal_id=doc.journal_id.id,
@@ -101,5 +102,70 @@ class DesktopCredits(models.AbstractModel):
                     or money(credit.amount_total) != money(expected_base + expected_tax)
                     or money(sum(credits.mapped("amount_total")) + credit.amount_total) > money(doc.amount_total)):
                 raise UserError(_("Credit totals differ. Stock and credit rolled back."))
-            doc.express_credit_count = number
+            doc.express_credit_count = len(credits) + 1
         return credit.id
+
+    @api.model
+    def desktop_void_credit(self, credit_id, version, reason):
+        """Cancel only a linked, unposted refund and reverse its own return once."""
+        env = self.env
+        company = env.company
+        if (env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8",
+                                  "express_bridge_lab_p9", "express_bridge_lab_p10", "express_bridge_lab_p11")
+                or company.currency_id.name != "THB"
+                or not all(env.user.has_group(g) for g in (
+                    "base.group_system", "account.group_account_invoice", "stock.group_stock_user"))):
+            raise AccessError("Lab inventory and billing access required")
+        if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 200:
+            raise UserError(_("Enter a cancellation reason."))
+        env.cr.execute("SELECT pg_advisory_xact_lock(180043, %s)", [company.id])
+        model = env["account.move"]
+        credit = model.search([
+            ("id", "=", credit_id), ("company_id", "=", company.id),
+            ("currency_id", "=", company.currency_id.id), ("state", "=", "draft"),
+            ("move_type", "in", ["out_refund", "in_refund"]),
+            ("express_void_id", "=", False), ("express_return_id", "!=", False),
+            ("reversed_entry_id.express_desktop_entry", "=", True)])
+        if not credit:
+            raise UserError(_("Select an active Desktop credit note."))
+        source = credit.reversed_entry_id
+        pair = credit | source
+        pair.check_access("write")
+        env.cr.execute("SELECT id FROM account_move WHERE id IN %s ORDER BY id FOR UPDATE", [tuple(pair.ids)])
+        origin = source.express_stock_picking_id
+        returned = credit.express_return_id
+        kind = "out_invoice" if credit.move_type == "out_refund" else "in_invoice"
+        if (credit.write_date.isoformat() != version or source.state != "draft"
+                or source.company_id != company or source.currency_id != credit.currency_id
+                or source.move_type != kind or source.partner_id != credit.partner_id
+                or any(m.posted_before or m.payment_ids for m in pair)
+                or origin.state != "done" or returned.return_id != origin
+                or source.express_return_id or not credit.invoice_line_ids):
+            raise UserError(_("Review the source draft and its stock return."))
+        active = model.search([("reversed_entry_id", "=", source.id), ("state", "!=", "cancel")])
+        if len(active) != source.express_credit_count or any(c.state != "draft" for c in active):
+            raise UserError(_("Credit history changed. Refresh before continuing."))
+        amounts = defaultdict(float)
+        for line in credit.invoice_line_ids:
+            src = line.express_source_line_id
+            if (src.move_id != source or src.product_id != line.product_id or line.quantity <= 0
+                    or src.product_uom_id != line.product_uom_id or src.price_unit != line.price_unit
+                    or src.discount != line.discount or src.tax_ids != line.tax_ids):
+                raise UserError(_("A credit line no longer matches its source."))
+            amounts[line.product_id] = round(amounts[line.product_id] + line.quantity, 2)
+        stock = defaultdict(float)
+        for m in returned.move_ids:
+            if m.origin_returned_move_id.picking_id != origin:
+                raise UserError(_("Unexpected return move."))
+            stock[m.product_id] = round(stock[m.product_id] + m.quantity, 2)
+        if amounts != stock:
+            raise UserError(_("Credit quantities differ from the return."))
+        with env.cr.savepoint():
+            picking, adjustment = self._reverse_stock(credit, returned, reason.strip(), void=True)
+            credit.with_context(tracking_disable=True).button_cancel()
+            credit.write({"express_void_id": picking.id, "express_cancel_reason": reason.strip(),
+                          "express_void_adjustment": adjustment})
+            source.express_credit_count = len(active) - 1
+            if credit.state != "cancel" or source.state != "draft":
+                raise UserError(_("Cancellation verification failed."))
+        return picking.name

@@ -79,7 +79,12 @@
       <span t-if="r.lines.every(l=>l.credited===l.qty)">คืนครบแล้ว</span>
      </div>
      <p class="credit-summary" t-if="r.credits">ลดหนี้สะสม <b t-esc="money(creditSum(r))"/> บาท · ยอดหลังลดหนี้ <b t-esc="money(r.amount-creditSum(r))"/> บาท</p>
-     <p t-if="r.source">อ้างอิง <b t-esc="r.source"/> · ใบคืนสินค้า <b t-esc="r.returned"/></p>
+     <div class="tools" t-if="r.source">
+      <span>อ้างอิง <b t-esc="r.source"/> · ใบคืนสินค้า <b t-esc="r.returned"/> · <t t-esc="r.warehouse"/></span>
+      <button t-if="state.data.transfer and !r.cancelled" class="refresh neg void-credit" t-att-disabled="state.busy" t-on-click="() => { state.error=''; state.voidCredit={doc:r,reason:''}; }"><i class="fa fa-undo"/> ยกเลิกใบลดหนี้</button>
+      <b class="void-done" t-if="r.void_ref">ย้อนสต็อกแล้ว · <t t-esc="r.void_ref"/></b>
+     </div>
+     <p t-if="r.void_adjustment">ปรับมูลค่าเมื่อย้อนสต็อก <t t-esc="money(r.void_adjustment)"/> บาท</p>
      <p t-if="r.lines and !r.local and !r.source">เอกสารนำเข้า · ปิดการเคลื่อนไหวสต็อกเพื่อป้องกันการนับซ้ำ</p>
      <p t-if="r.return_reason">เหตุผลที่คืน · <t t-esc="r.return_reason"/><span t-if="r.adjustment"> · ปรับมูลค่าสต็อก <t t-esc="money(r.adjustment)"/> บาท</span></p>
      <p t-if="r.cancel_reason" class="cancelled-reason">เหตุผลที่ยกเลิก · <t t-esc="r.cancel_reason"/></p>
@@ -189,6 +194,24 @@
      <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
      <div class="tools"><button type="button" t-on-click="() => state.credit=null">กลับ</button>
       <button type="submit" class="primary" t-att-disabled="!cn.reason.trim() or !cn.lines.some(l=>l.take gt 0)">ยืนยันคืนและสร้างใบลดหนี้</button></div>
+    </fieldset>
+   </form>
+  </div>
+  <div class="draft-shade" t-if="state.voidCredit">
+   <t t-set="v" t-value="state.voidCredit"/>
+   <form role="dialog" aria-modal="true" aria-label="ยกเลิกใบลดหนี้" t-on-submit.prevent="voidCredit">
+    <fieldset t-att-disabled="state.busy">
+     <h4>ยกเลิกใบลดหนี้ · <t t-esc="v.doc.code"/></h4>
+     <p><b t-esc="v.doc.source"/> · <t t-esc="v.doc.name"/> · <t t-esc="v.doc.returned"/></p>
+     <p class="notice"><b t-esc="v.doc.customer_credit?'จ่ายสินค้าออกจาก':'รับสินค้ากลับเข้า'"/> <b t-esc="v.doc.warehouse"/> ทันทีเมื่อยืนยัน · ใบต้นทางยังเป็น Draft ไม่มีการลงบัญชีหรือรับจ่ายเงิน</p>
+     <table><thead><tr><th>สินค้า</th><th>จำนวนที่จะย้อน</th><th>ก่อน VAT</th></tr></thead>
+      <tbody><tr t-foreach="v.doc.lines" t-as="l" t-key="l_index"><td t-esc="l.name"/><td t-esc="l.qty"/><td t-esc="money(l.amount)"/></tr></tbody>
+     </table>
+     <p>ยอดหลังลดหนี้จะเพิ่มขึ้น <b t-esc="money(v.doc.amount)"/> บาท รวม VAT <t t-esc="money(v.doc.tax)"/> บาท</p>
+     <p><label style="display:block">เหตุผลที่ยกเลิก<input name="reason" required="required" maxlength="200" t-model="v.reason"/></label></p>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.voidCredit=null">กลับ</button>
+      <button type="submit" class="primary" t-att-disabled="!v.reason.trim()">ยืนยันยกเลิกและย้อนสต็อก</button></div>
     </fieldset>
    </form>
   </div>

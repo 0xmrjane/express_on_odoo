@@ -40,6 +40,24 @@ class Desktop extends Component {
         return this.state.data.credits.filter(c => doc.credits.includes(c.code))
             .reduce((sum, c) => sum + c.amount, 0);
     }
+    async voidCredit() {
+        if (this.state.busy) return;
+        const {doc, reason} = this.state.voidCredit;
+        this.state.busy = true;
+        this.state.error = "";
+        try {
+            await this.orm.call("express.bridge", "desktop_void_credit", [doc.id, doc.version, reason]);
+            this.state.voidCredit = null;
+            await this.reload();
+            const old = this.state.tabs.find(t => t.kind === "credits" && t.id === doc.id);
+            if (old) this.close(old);
+            const entry = this.state.data.cancelled.find(r => r.id === doc.id);
+            if (entry) this.open("cancelled", entry);
+        } catch (e) {
+            if (!this.state.voidCredit) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
+    }
     startCredit(doc) {
         this.state.error = "";
         this.state.credit = {doc, reason:"", lines:doc.lines.map(l => ({

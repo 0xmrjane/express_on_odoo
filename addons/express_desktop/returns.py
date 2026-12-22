@@ -10,7 +10,7 @@ class DesktopReturns(models.AbstractModel):
     @api.model
     def desktop_reverse(self, doc_id, version, action, reason):
         env = self.env
-        if (env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9", "express_bridge_lab_p10")
+        if (env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9", "express_bridge_lab_p10", "express_bridge_lab_p11")
                 or env.company.currency_id.name != "THB"
                 or not all(env.user.has_group(g) for g in (
                     "base.group_system", "account.group_account_invoice", "stock.group_stock_user"))):
@@ -43,36 +43,51 @@ class DesktopReturns(models.AbstractModel):
                 doc.express_cancel_reason = reason.strip()
         return doc.state
 
-    def _reverse_stock(self, doc, original, reason, selection=None, prior=None):
+    def _reverse_stock(self, doc, original, reason, selection=None, prior=None, void=False):
         env = self.env
         company = env.company
-        sale = doc.move_type == "out_invoice"
+        sale = doc.move_type in ("out_invoice", "in_refund")
         wh = original.picking_type_id.warehouse_id
         stock = wh.lot_stock_id
         moves = original.move_ids
         partial = selection is not None
         prior = prior or env["stock.picking"]
+        # A cancelled credit is retained for audit. Its reversed return no longer
+        # consumes any of the original shipment's returnable quantity.
+        ignored = env["stock.picking"]
+        if not void:
+            cancelled = env["account.move"].search([
+                ("reversed_entry_id", "=", doc.id), ("state", "=", "cancel")])
+            for c in cancelled:
+                if (c.express_void_id.state != "done" or c.express_void_id.return_id != c.express_return_id
+                        or c.express_return_id.return_id != original):
+                    raise UserError(_("Review the cancelled credit and its counter-transfer."))
+            ignored = cancelled.express_return_id
         existing = env["stock.picking"].search([("return_id", "=", original.id), ("state", "!=", "cancel")])
         if (original.company_id != company or original.state != "done" or not moves
                 or wh.code not in ("EX01", "EX02") or company.stock_move_email_validation
                 or original.picking_type_id.code != ("outgoing" if sale else "incoming")
-                or original.partner_id != doc.partner_id or original.origin != doc.ref
-                or set(existing.ids) != set(prior.ids)):
+                or original.partner_id != doc.partner_id or (not void and original.origin != doc.ref)
+                or set(existing.ids) != set((prior | ignored).ids)):
             raise UserError(_("Check the original transfer and any existing returns."))
         demand = defaultdict(float)
         remaining = dict(selection or {})
         allocation = {}
         values = defaultdict(float)
+        cumulative = defaultdict(float)
         for move in moves:
             p = move.product_id
             if (p.company_id != company or p.tracking != "none" or p.valuation != "manual_periodic"
                     or p.cost_method != "average" or move.state != "done" or move.quantity <= 0
                     or move.product_uom != p.uom_id or not move.stock_valuation_layer_ids
-                    or move.returned_move_ids.filtered(lambda m: m.state != "cancel" and m.picking_id not in prior)
+                    or move.returned_move_ids.filtered(lambda m: m.state != "cancel" and m.picking_id not in (prior | ignored))
                     or (move.location_id if sale else move.location_dest_id) != stock):
                 raise UserError(_("Unsupported stock move or a prior return exists."))
-            used = sum(move.returned_move_ids.filtered(lambda m: m.state == "done").mapped("quantity"))
+            used = sum(move.returned_move_ids.filtered(lambda m: m.state == "done" and m.picking_id not in ignored).mapped("quantity"))
             qty = min(round(move.quantity - used, 2), remaining.get(p, 0)) if partial else move.quantity
+            amount = sum(move.stock_valuation_layer_ids.mapped("value"))
+            rounded = company.currency_id.round
+            cumulative[p] += rounded(amount * (used + qty) / move.quantity)
             if qty < 0:
                 raise UserError(_("Invalid prior return quantity."))
             if not qty:
@@ -82,16 +97,29 @@ class DesktopReturns(models.AbstractModel):
                 remaining[p] = round(remaining[p] - qty, 2)
             demand[p] = round(demand[p] + qty, 2)
             # Round the cumulative value so the final slice absorbs any cent difference.
-            amount = sum(move.stock_valuation_layer_ids.mapped("value"))
-            rounded = company.currency_id.round
             values[p] += (rounded(amount * (used + qty) / move.quantity)
                           - rounded(amount * used / move.quantity))
         if not demand or any(remaining.values()):
             raise UserError(_("Return exceeds the outstanding stock quantity."))
+        if void:
+            for layer in self._credit_adjustments(doc):
+                values[layer.product_id] += layer.value
+        elif partial and ignored and prior:
+            # Cancelling an earlier slice can leave the rounding cent on a later one.
+            # Subtract the actual value already credited, not a rounded estimate.
+            prior_value = defaultdict(float)
+            for layer in prior.move_ids.stock_valuation_layer_ids:
+                prior_value[layer.product_id] += layer.value
+            for credit in env["account.move"].search([
+                    ("reversed_entry_id", "=", doc.id), ("express_return_id", "in", prior.ids)]):
+                for layer in self._credit_adjustments(credit):
+                    prior_value[layer.product_id] += layer.value
+            for product in demand:
+                values[product] = rounded(cumulative[product] + prior_value[product])
         if not sale:
             for product, qty in demand.items():
                 if env["stock.quant"]._get_available_quantity(product, stock) < qty:
-                    raise UserError(_("Insufficient stock to return the full receipt."))
+                    raise UserError(_("Insufficient stock in the original warehouse."))
         before = {p: (p.value_svl, p.with_context(location=stock.id).qty_available) for p in demand}
         wizard = env["stock.return.picking"].with_context(
             active_model="stock.picking", active_id=original.id, active_ids=original.ids,
@@ -123,7 +151,7 @@ class DesktopReturns(models.AbstractModel):
             # transaction value with a separate, traceable manual revaluation.
             delta = company.currency_id.round(expected - p.value_svl)
             if delta:
-                if (sale and not partial) or p.quantity_svl <= 0 or expected < 0:
+                if (sale and not partial and not void) or p.quantity_svl <= 0 or expected < 0:
                     raise UserError(_("Review valuation before reversing this transfer."))
                 env["stock.valuation.layer.revaluation"].create({
                     "product_id": p.id, "added_value": delta,
@@ -137,7 +165,18 @@ class DesktopReturns(models.AbstractModel):
             # so a complete reversal does not accumulate fractional average-cost drift.
             if p.quantity_svl > 0:
                 p.with_context(disable_auto_svl=True).standard_price = p.value_svl / p.quantity_svl
-        if partial:
+        if partial or void:
             return reverse, adjustment
         doc.write({"express_return_id": reverse.id, "express_return_reason": reason,
                    "express_return_adjustment": adjustment})
+
+    def _credit_adjustments(self, credit):
+        picking = credit.express_return_id
+        marker = f"{picking.return_id.name} / {picking.name} / {credit.reversed_entry_id.ref}."
+        layers = self.env["stock.valuation.layer"].search([
+            ("company_id", "=", credit.company_id.id), ("stock_move_id", "=", False),
+            ("product_id", "in", picking.move_ids.product_id.ids),
+            ("description", "like", picking.name)]).filtered(lambda row: marker in row.description)
+        if credit.currency_id.compare_amounts(sum(layers.mapped("value")), credit.express_return_adjustment):
+            raise UserError(_("Cannot reconcile the original valuation adjustment."))
+        return layers
