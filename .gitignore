@@ -10,3 +10,5 @@ __pycache__/
 snapshot/
 preview.png
 preview_local.py
+editor_local.py
+editor-test.png

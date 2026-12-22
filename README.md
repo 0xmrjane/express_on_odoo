@@ -44,7 +44,7 @@ Choose a warehouse or show only negative quantities. The cost column shows the c
 | 01 · [Master data](addons/express_bridge) | Match customers, vendors and products by source ID. | รันซ้ำแล้วไม่สร้างคู่ค้าหรือสินค้าซ้ำ |
 | 02 · [Drafts](addons/express_bridge/invoices.py) | Compare invoice lines, discounts, VAT and totals. | หากยอดต่าง ระบบหยุดให้ตรวจโดยไม่เขียนทับเอกสาร |
 | 03 · [Opening stock](addons/express_bridge_stock) | Load quantities and values once per warehouse. | เทียบยอดสินค้าและมูลค่ากับ Express รวมรายการติดลบ |
-| 04 · [Desktop](addons/express_desktop) | Browse imported records in read-only tabs. | เปิดเอกสารและสลับแท็บโดยเก็บคำค้นกับตัวกรองไว้ |
+| 04 · [Desktop](addons/express_desktop) | Review records in tabs and edit lab drafts. | เปิดหลายแท็บ สร้างและแก้ไขเอกสารร่างในฐานทดลอง |
 
 <a id="start"></a>
 ## Quick Start / เริ่มใช้งาน
@@ -60,6 +60,17 @@ Choose a warehouse or show only negative quantities. The cost column shows the c
 
 > เพิ่มโฟลเดอร์ `addons` ใน `addons_path` สร้างฐานเปล่า `express_bridge_lab` โดยไม่โหลดข้อมูลสาธิต แล้วทำตาม[คู่มือทดสอบ](docs/lab.md) ทีละขั้น ใช้สำเนา DBF จากชุดเดียวกัน เมื่อติดตั้งครบแล้ว ให้เปิด **Express Desktop** ด้วยบัญชีที่มีสิทธิ์ Settings
 
+## Draft editor / สร้างและแก้ไขใบขายและใบซื้อ
+
+Open **ใบขาย** (customer invoices) or **ใบซื้อ** (vendor bills) and choose **+ สร้าง**. Select a partner, enter a reference and add products. Use **บันทึกฉบับร่าง** to save or **แก้ไขฉบับร่าง** to revise a draft. The reference stays fixed. Odoo calculates the final totals with the lab’s exclusive 7% VAT.
+
+> เลือก **ใบขาย** หรือ **ใบซื้อ** แล้วกดปุ่มสร้าง กรอกเลขอ้างอิง เลือกคู่ค้าและสินค้า ใส่จำนวน ราคาต่อหน่วย และส่วนลดเป็นเปอร์เซ็นต์ จากนั้นกด **บันทึกฉบับร่าง** หากต้องการแก้ไข ให้เปิดเอกสารแล้วกด **แก้ไขฉบับร่าง** เลขอ้างอิงจะเปลี่ยนไม่ได้หลังบันทึก
+
+> [!NOTE]
+> Changes stay in Odoo. Editing an imported draft may stop the next reconciliation. For a walkthrough, create a fresh draft instead. [Phase 7 setup and tests](docs/lab.md#editor)
+>
+> การแก้ไขมีผลเฉพาะใน Odoo หากแก้ใบที่นำเข้าจาก Express ระบบอาจหยุดเมื่อตรวจเทียบครั้งต่อไป แนะนำให้สร้างใบใหม่เมื่อลองใช้งาน ไม่มีปุ่มลงบัญชีหรือตัดสต็อกในหน้าจอนี้
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -72,6 +83,8 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Draft reconciliation / กระทบยอดเอกสาร | 10 ใบขาย · 7 ใบซื้อ · ผลต่าง 0.00 บาท | [verify_drafts.py](verify_drafts.py) |
 | Opening stock / สต็อกตั้งต้น | 25 รหัส × 2 คลัง · ตรงกัน 50 รายการ | [verify_stock.py](verify_stock.py) |
 | Desktop / หน้าจอ | 7 เมนู · เปิดและปิดแท็บ · คงตัวกรอง | [verify_desktop.py](verify_desktop.py) |
+
+| Draft editor / ฟอร์มเอกสาร | สร้าง แก้ไข เพิ่มสินค้า และยกเลิกการแก้ไขทั้งใบขายและใบซื้อ | [verify_editor.py](verify_editor.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

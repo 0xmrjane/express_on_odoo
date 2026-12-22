@@ -81,11 +81,33 @@ This is a one-time opening balance import. Repeats check the same snapshot witho
 
 ติดตั้ง express_desktop หลัง Phase 5 แล้วเปิด Express Desktop จากเมนูแอป Odoo 18 หรือไปที่ /odoo/express-desktop ด้วยผู้ใช้กลุ่ม Settings
 
-เมนูซ้ายเปิดภาพรวม ใบขาย ใบซื้อ สต็อกแยกคลัง สินค้า ลูกค้า และผู้จำหน่าย กดแถวเพื่อเปิดรายละเอียดในแท็บใหม่ กด × เพื่อปิดแท็บ คำค้นและตัวกรองจะอยู่จนปิดแท็บหรือโหลดหน้าเว็บใหม่ ปุ่มอัปเดตอ่านข้อมูลล่าสุดจาก Odoo เท่านั้น ไม่มีการสั่งซิงค์ DBF หรือบันทึกบัญชี
+เมนูซ้ายเปิดภาพรวม ใบขาย ใบซื้อ สต็อกแยกคลัง สินค้า ลูกค้า และผู้จำหน่าย กดแถวเพื่อเปิดรายละเอียดในแท็บใหม่ กด × เพื่อปิดแท็บ คำค้นและตัวกรองจะอยู่จนปิดแท็บหรือโหลดหน้าเว็บใหม่ ปุ่มอัปเดตอ่านข้อมูลล่าสุดจาก Odoo เท่านั้น ปุ่มอัปเดตไม่สั่งซิงค์ DBF หรือบันทึกบัญชี
 
 ### Desktop workspace
 
-Install express_desktop after Phase 5. Open the app as a Settings user. This Thai, read-only Odoo client action shows imported company-currency drafts, products and contacts for the current company. Warehouse counts use internal quants under EX01 and EX02. Cost is the company average. Tabs live in memory while this action is open. Refresh reads Odoo without running an import.
+Install express_desktop after Phase 5. Open the app as a Settings user. This Thai Odoo client action shows imported company-currency drafts, products and contacts for the current company. Warehouse counts use internal quants under EX01 and EX02. Cost is the company average. Tabs live in memory while this action is open. Refresh reads Odoo without running an import.
 
 For the sample database, call check_desktop(page) from verify_desktop.py with an authenticated synchronous Playwright page at /odoo/express-desktop. The test opens lists and details, checks warehouse totals and shortages, closes an invoice, and returns to the filtered stock tab. Playwright is only needed for this browser test.
 
+
+<a id="editor"></a>
+## Phase 7 | Draft editor / แบบฟอร์มเอกสารร่าง
+
+Upgrade express_desktop before refreshing the browser. Run the command with the same addons path and database settings as Phase 6, then restart the lab server. Use a Settings user with Billing access. Editing is limited to express_bridge_lab, the current THB company and the Phase 4 exclusive 7% taxes.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab -u express_desktop --stop-after-init --no-http
+~~~
+
+อัปเกรดโมดูลแล้วเปิดเซิร์ฟเวอร์ใหม่ รีเฟรชหน้าเว็บด้วย Ctrl+F5 ใช้บัญชีที่มีทั้งสิทธิ์ Settings และ Billing ฟอร์มรองรับสินค้าแบบตัวเลือกเดียว 1–100 บรรทัด หากไม่ระบุวันครบกำหนดจะใช้วันที่เอกสาร ราคาต่อหน่วยยังไม่รวม VAT ส่วนลดคิดเป็นเปอร์เซ็นต์ต่อบรรทัด ยอดในฟอร์มเป็นประมาณการ ให้ตรวจยอดที่ Odoo คำนวณหลังบันทึก
+
+Run the earlier fixture checks before creating extra documents. From the repository root, pass an authenticated synchronous Playwright page at /odoo/express-desktop to the helper. Use a fresh prefix each run.
+
+~~~python
+from verify_editor import check_editor
+check_editor(page, "LAB-EXAMPLE-01")
+~~~
+
+The test saves two drafts and leaves them in the test database. Each starts at THB 192.60, then changes to THB 321.00 after a quantity change and an additional line. Canceling the final edit must leave that total unchanged. The editor has no posting, payment or stock action. It rebuilds product lines on save. Use only simple lab drafts without payment terms or custom line metadata.
+
+ชุดทดสอบจะเพิ่มใบขายและใบซื้ออย่างละหนึ่งใบในฐานทดลอง ควรทดสอบระยะก่อนหน้าให้เสร็จก่อน เพราะสคริปต์เดิมตรวจจำนวนเอกสารแบบตายตัว การบันทึกจะสร้างบรรทัดสินค้าใหม่ ใช้กับเอกสารตัวอย่างแบบง่ายเท่านั้น หากข้อมูลเปลี่ยนระหว่างแก้ไข ให้ยกเลิกแล้วกดอัปเดตก่อนเปิดใหม่
