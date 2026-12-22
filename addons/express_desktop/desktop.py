@@ -8,6 +8,8 @@ from odoo.exceptions import AccessError
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    express_stock_picking_id = fields.Many2one(
+        "stock.picking", copy=False, readonly=True, check_company=True, ondelete="restrict")
     express_desktop_entry = fields.Boolean(copy=False, readonly=True)
 
 
@@ -34,9 +36,11 @@ class Desktop(models.AbstractModel):
         products = records("product.template", "stmas_")
         data["products"] = [dict(id=p.id, code=p.default_code, name=p.name,
                                  qty=p.qty_available, cost=p.standard_price) for p in products]
-        data["editable"] = (self.env.cr.dbname == "express_bridge_lab"
+        data["editable"] = (self.env.cr.dbname in ("express_bridge_lab", "express_bridge_lab_p8")
                             and company.currency_id.name == "THB"
                             and self.env.user.has_group("account.group_account_invoice"))
+        data["transfer"] = data["editable"] and self.env.user.has_group("stock.group_stock_user")
+        data["warehouses"] = []
         data["today"] = fields.Date.context_today(self)
         for key, kind in [("sales", "out_invoice"), ("bills", "in_invoice")]:
             docs = records("account.move", kind + "_").filtered(
@@ -44,7 +48,9 @@ class Desktop(models.AbstractModel):
             docs |= self.env["account.move"].search(domain + [
                 ("express_desktop_entry", "=", True), ("move_type", "=", kind),
                 ("state", "=", "draft"), ("currency_id", "=", company.currency_id.id)])
-            data[key] = [dict(id=m.id, partner=m.partner_id.id, due=m.invoice_date_due,
+            data[key] = [dict(id=m.id, picking=m.express_stock_picking_id.name,
+                              warehouse=m.express_stock_picking_id.picking_type_id.warehouse_id.code,
+                              partner=m.partner_id.id, due=m.invoice_date_due,
                               version=m.write_date.isoformat(), local=m.express_desktop_entry, code=m.ref, name=m.partner_id.name, date=m.invoice_date,
                               base=m.amount_untaxed, tax=m.amount_tax, amount=m.amount_total,
                               lines=[dict(product=l.product_id.product_tmpl_id.id, price=l.price_unit,
@@ -54,6 +60,7 @@ class Desktop(models.AbstractModel):
                          for m in docs.sorted("invoice_date", reverse=True)]
         data["stock"] = []
         for wh in self.env["stock.warehouse"].search(domain + [("code", "in", ["EX01", "EX02"])], order="code"):
+            data["warehouses"].append(wh.code)
             items = products.filtered("is_storable")
             # Template totals can be cached across locations. Group actual internal quants.
             grouped = self.env["stock.quant"]._read_group(domain + [
@@ -108,7 +115,7 @@ class Desktop(models.AbstractModel):
                 raise UserError(_("Draft changed. Refresh before editing."))
             move = model.browse(old["id"])
             env.cr.execute("SELECT id FROM account_move WHERE id=%s FOR UPDATE", [move.id])
-            if (move.state != "draft" or move.posted_before or move.invoice_payment_term_id
+            if (move.express_stock_picking_id or move.state != "draft" or move.posted_before or move.invoice_payment_term_id
                     or any(l.display_type != "product" or l.tax_ids != tax
                            or l.product_uom_id != l.product_id.uom_id for l in move.invoice_line_ids)):
                 raise UserError(_("Unsupported document. Review in Odoo."))
@@ -142,3 +149,82 @@ class Desktop(models.AbstractModel):
                 or any(l.tax_ids != tax for l in move.invoice_line_ids)):
             raise UserError(_("Check draft values before saving."))
         return move.id
+
+    @api.model
+    def desktop_transfer(self, doc_id, version, kind, warehouse):
+        """Complete a single full picking, without posting the invoice."""
+        env = self.env
+        if (not env.user.has_group("base.group_system")
+                or not env.user.has_group("stock.group_stock_user")
+                or not env.user.has_group("account.group_account_invoice")
+                or env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8")
+                or env.company.currency_id.name != "THB"):
+            raise AccessError("Inventory and billing access in the THB lab required")
+        if warehouse not in ("EX01", "EX02") or kind not in ("sales", "bills"):
+            raise UserError(_("Invalid warehouse or direction."))
+        env.cr.execute("SELECT pg_advisory_xact_lock(180043, %s)", [env.company.id])
+        doc = env["account.move"].search([
+            ("id", "=", doc_id), ("company_id", "=", env.company.id),
+            ("express_desktop_entry", "=", True), ("state", "=", "draft"),
+            ("currency_id", "=", env.company.currency_id.id),
+            ("move_type", "=", "out_invoice" if kind == "sales" else "in_invoice"),
+        ])
+        if not doc:
+            raise UserError(_("Only new Desktop drafts can move stock."))
+        doc.check_access("write")
+        env.cr.execute("SELECT id FROM account_move WHERE id=%s FOR UPDATE", [doc.id])
+        if doc.express_stock_picking_id or doc.posted_before or doc.write_date.isoformat() != version:
+            raise UserError(_("Already transferred or changed. Refresh the draft."))
+        wh = env["stock.warehouse"].search([
+            ("company_id", "=", env.company.id), ("code", "=", warehouse)])
+        if len(wh) != 1:
+            raise UserError(_("Warehouse unavailable."))
+        sale = kind == "sales"
+        partner = doc.partner_id.with_company(env.company)
+        operation = wh.out_type_id if sale else wh.in_type_id
+        source = wh.lot_stock_id if sale else partner.property_stock_supplier
+        target = partner.property_stock_customer if sale else wh.lot_stock_id
+        if (not doc.invoice_line_ids or not operation.active or env.company.stock_move_email_validation
+                or (sale and (target.usage != "customer" or wh.delivery_steps != "ship_only"))
+                or (not sale and (source.usage != "supplier" or wh.reception_steps != "one_step"))):
+            raise UserError(_("A one-step lab warehouse and product lines are required."))
+        demand = {}
+        commands = []
+        for line in doc.invoice_line_ids:
+            p = line.product_id.with_company(env.company)
+            if (line.display_type != "product" or not p.is_storable or p.tracking != "none"
+                    or p.company_id != env.company or p.valuation != "manual_periodic"
+                    or p.cost_method != "average" or line.product_uom_id != p.uom_id
+                    or line.quantity <= 0 or (not sale and line.price_subtotal <= 0)):
+                raise UserError(_("Use untracked manual AVCO stock products with positive quantities and receipt costs."))
+            demand[p] = demand.get(p, 0) + line.quantity
+            commands.append(Command.create(dict(
+                name=p.display_name, product_id=p.id, product_uom=p.uom_id.id,
+                product_uom_qty=line.quantity, location_id=source.id, location_dest_id=target.id,
+                price_unit=0 if sale else line.price_subtotal / line.quantity)))
+        if sale:
+            for product, qty in demand.items():
+                available = env["stock.quant"]._get_available_quantity(product, source)
+                if available < qty:
+                    raise UserError(f"{warehouse} · {product.default_code} สินค้าไม่พอ (พร้อมจ่าย {available:g})")
+        with env.cr.savepoint():
+            picking = env["stock.picking"].with_context(tracking_disable=True).create(dict(
+                picking_type_id=operation.id, partner_id=partner.id, origin=doc.ref,
+                location_id=source.id, location_dest_id=target.id, move_ids=commands))
+            picking.action_confirm()
+            picking.action_assign()
+            if sale and picking.state != "assigned":
+                raise UserError(_("Insufficient available stock."))
+            for move in picking.move_ids:
+                if not sale:
+                    move.quantity = move.product_uom_qty
+                move.picked = True
+            picking.with_context(skip_backorder=True, skip_sms=True).button_validate()
+            done = {}
+            for move in picking.move_ids:
+                done[move.product_id] = done.get(move.product_id, 0) + move.quantity
+            if (picking.state != "done" or done != demand or doc.state != "draft"
+                    or picking.move_ids.stock_valuation_layer_ids.account_move_id):
+                raise UserError(_("Transfer verification failed."))
+            doc.express_stock_picking_id = picking
+        return picking.name

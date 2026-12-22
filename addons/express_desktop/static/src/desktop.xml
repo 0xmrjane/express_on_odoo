@@ -19,7 +19,7 @@
   <section t-key="tab.key">
    <header><div><h2 t-esc="tab.kind === 'home' ? 'ภาพรวมธุรกิจ' : tab.title"/><span t-if="tab.kind==='home'">เอกสารร่างและสต็อกใน Odoo · <t t-esc="state.data.currency"/></span>
     <span t-elif="tab.id" t-esc="menu[tab.kind][0]"/><span t-else=""><t t-esc="rows.length"/> รายการ</span></div>
-    <button class="primary" t-if="state.data.editable and ['sales','bills'].includes(tab.kind) and (!tab.id or rows.length)" t-att-disabled="state.busy" t-on-click="() => this.edit(tab.id ? this.rows[0] : null)">
+    <button class="primary" t-if="state.data.editable and ['sales','bills'].includes(tab.kind) and (!tab.id or (rows.length and !rows[0].picking))" t-att-disabled="state.busy" t-on-click="() => this.edit(tab.id ? this.rows[0] : null)">
      <t t-esc="tab.id ? 'แก้ไขฉบับร่าง' : '+ สร้าง'+menu[tab.kind][0]"/>
     </button>
     <button class="refresh" t-att-disabled="state.busy" t-on-click="reload"><i class="fa fa-refresh"/> อัปเดต <t t-esc="state.time"/></button>
@@ -61,6 +61,13 @@
    <article t-else=""><p t-if="!rows.length">ไม่พบรายการในข้อมูลปัจจุบัน</p>
     <t t-foreach="rows" t-as="r" t-key="r.id">
      <h4><t t-esc="r.name"/><em t-if="r.lines">Draft</em></h4>
+     <div class="tools" t-if="r.lines">
+      <b class="transfer-done" t-if="r.picking"><i class="fa fa-check-circle"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าแล้ว':'รับสินค้าแล้ว'"/> · <t t-esc="r.warehouse"/> · <t t-esc="r.picking"/></b>
+      <span t-elif="!r.local">เอกสารนำเข้า · ปิดการเคลื่อนไหวสต็อกเพื่อป้องกันการนับซ้ำ</span>
+      <button t-elif="state.data.transfer" class="primary transfer-start" t-att-disabled="state.busy" t-on-click="() => { state.error=''; state.transfer={doc:r,kind:tab.kind,warehouse:''}; }">
+       <i class="fa fa-cubes"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าออกจากคลัง':'รับสินค้าเข้าคลัง'"/>
+      </button>
+     </div>
      <div class="facts"><div t-foreach="columns" t-as="c" t-key="c"><small t-esc="labels[c]"/><b t-esc="show(r,c)"/></div></div>
      <table t-if="r.lines"><thead><tr><th>สินค้า</th><th>จำนวน</th><th>ยอดก่อนภาษี</th></tr></thead><tbody>
       <tr t-foreach="r.lines" t-as="l" t-key="l_index"><td t-esc="l.name"/><td t-esc="l.qty"/><td t-esc="money(l.amount)"/></tr>
@@ -106,6 +113,27 @@
    </form>
   </div>
 
+  <div class="draft-shade" t-if="state.transfer">
+   <t t-set="tx" t-value="state.transfer"/>
+   <form role="dialog" aria-modal="true" aria-label="ยืนยันสต็อก" t-on-submit.prevent="confirmTransfer">
+    <fieldset t-att-disabled="state.busy">
+     <h4><t t-esc="tx.kind==='sales'?'จ่ายสินค้าออกจากคลัง':'รับสินค้าเข้าคลัง'"/> · <t t-esc="tx.doc.code"/></h4>
+     <div class="tools"><b t-esc="tx.doc.name"/>
+      <label>คลังสินค้า <select name="warehouse" required="required" t-model="tx.warehouse">
+       <option value="">เลือกคลัง</option>
+       <option t-foreach="state.data.warehouses" t-as="w" t-key="w" t-att-value="w" t-esc="w"/>
+      </select></label>
+     </div>
+     <table><thead><tr><th>สินค้า</th><th>จำนวนตามใบ</th></tr></thead>
+      <tbody><tr t-foreach="tx.doc.lines" t-as="l" t-key="l_index"><td t-esc="l.name"/><td t-esc="l.qty"/></tr></tbody>
+     </table>
+     <p class="notice">ยืนยันแล้วสต็อกจะเปลี่ยนทันทีครบทุกบรรทัด และแก้ไขใบนี้ใน Desktop ไม่ได้อีก เอกสารบัญชียังเป็น Draft</p>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.transfer=null">ยกเลิก</button>
+      <button class="primary" type="submit" t-att-disabled="!tx.warehouse"><t t-esc="tx.kind==='sales'?'ยืนยันจ่ายสินค้า':'ยืนยันรับสินค้า'"/> <t t-esc="tx.warehouse"/></button></div>
+    </fieldset>
+   </form>
+  </div>
  </main>
 </div>
 </t></templates>

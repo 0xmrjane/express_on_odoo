@@ -34,6 +34,20 @@ class Desktop extends Component {
         return this.state.form.lines.reduce((sum,l) =>
             sum + Math.round(l.qty*l.price*(100-l.discount))/100, 0);
     }
+    async confirmTransfer() {
+        if (this.state.busy) return;
+        const {doc, kind, warehouse} = this.state.transfer;
+        this.state.busy = true;
+        this.state.error = "";
+        try {
+            await this.orm.call("express.bridge", "desktop_transfer", [doc.id, doc.version, kind, warehouse]);
+            this.state.transfer = null;
+            await this.reload();
+        } catch (e) {
+            if (!this.state.transfer) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
+    }
     async saveDraft() {
         if (this.state.busy) return;
         this.state.busy = true;
