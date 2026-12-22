@@ -87,6 +87,18 @@ Open a Desktop draft to return the full shipment to its original warehouse or se
 
 [Phase 9 reconciliation / ตรวจสอบยอดหลังคืนสินค้า](docs/lab.md#returns)
 
+## Partial returns & draft credits / คืนบางส่วนและออกใบลดหนี้
+
+Choose **เลือกจำนวนคืน + ใบลดหนี้** on a transferred Desktop draft. Enter quantities only on the lines being returned. Confirming moves stock immediately and creates a linked customer or vendor credit note in Draft. No payment or journal posting is made.
+
+> เปิดใบที่จ่ายหรือรับสินค้าแล้ว เลือก **เลือกจำนวนคืน + ใบลดหนี้** ใส่จำนวนที่ต้องการคืน เว้นบรรทัดอื่นไว้ที่ 0 ระบุเหตุผลแล้วตรวจยอดก่อนยืนยัน ดูใบลดหนี้ได้จากเมนู **ใบลดหนี้** หรือจากใบต้นทาง ซึ่งแสดงยอดลดหนี้สะสมและยอดหลังลดหนี้
+
+The original draft keeps its face value. After the first credit, use the same action for remaining quantities. The older full-return and cancellation buttons are disabled on that document.
+
+> ยอดหน้าใบเดิมไม่เปลี่ยน เมื่อมีใบลดหนี้แล้วให้คืนส่วนที่เหลือผ่านปุ่มเดิม ระบบปิดการย้อนทั้งใบและการยกเลิกเพื่อป้องกันคืนซ้ำ
+
+[Phase 10 examples and checks / ตัวอย่างและวิธีตรวจยอด](docs/lab.md#credits)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -105,6 +117,8 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Warehouse selection / เลือกคลัง | EX01 จ่าย 2 · EX02 รับ 3 · ไม่ลงบัญชี | [verify_transfer.py](verify_transfer.py) |
 
 | Returns / คืนสินค้า | ยอดตรง 50 คู่สินค้า–คลัง · ไม่มีรายการบัญชีที่ผ่านรายการ | [verify_returns.py](verify_returns.py) |
+
+| Partial returns / คืนบางส่วน | ใบลดหนี้ร่าง 3 ใบ · ตรวจยอดรายบรรทัดและคงเหลือ 50 คู่ | [verify_credits.py](verify_credits.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

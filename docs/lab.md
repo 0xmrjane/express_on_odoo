@@ -154,9 +154,9 @@ python /path/to/odoo-bin -d express_bridge_lab_p9 -u express_desktop --stop-afte
 | Cancel / ยกเลิกเอกสาร | Reverse only if still outstanding / ย้อนเฉพาะใบที่ยังไม่คืน | Cancelled |
 | Cancel before transfer / ยกเลิกก่อนรับหรือจ่าย | No stock change / ไม่เปลี่ยนยอด | Cancelled |
 
-Enter a reason and review all quantities before confirming. Only unposted local Desktop drafts qualify. A completed return stays linked to the original picking. A failed reversal rolls back the cancellation. No partial returns, replacements, credit notes or payment reversals are included.
+Enter a reason and review all quantities before confirming. Only unposted local Desktop drafts qualify. A completed return stays linked to the original picking. A failed reversal rolls back the cancellation. This full-return action does not create a credit note. Use Phase 10 for partial quantities.
 
-> ตรวจเลขใบ คลังเดิม และจำนวนก่อนยืนยัน กรอกเหตุผลทุกครั้ง คืนได้ทั้งใบเฉพาะเอกสารที่สร้างใน Desktop และยังไม่เคยลงบัญชี เมื่อคืนแล้วจะคืนซ้ำไม่ได้ หากคืนผู้ขายแล้วสินค้าไม่พอ ระบบจะไม่ยกเลิกเอกสาร ไม่รองรับการคืนบางส่วน การออกใบลดหนี้ หรือการย้อนชำระเงิน
+> ตรวจเลขใบ คลังเดิม และจำนวนก่อนยืนยัน กรอกเหตุผลทุกครั้ง คืนได้ทั้งใบเฉพาะเอกสารที่สร้างใน Desktop และยังไม่เคยลงบัญชี เมื่อคืนแล้วจะคืนซ้ำไม่ได้ หากคืนผู้ขายแล้วสินค้าไม่พอ ระบบจะไม่ยกเลิกเอกสาร ปุ่มคืนทั้งใบไม่ออกใบลดหนี้ หากต้องการคืนบางส่วนให้ใช้ขั้นตอน Phase 10
 
 ### Cost reconciliation / การตรวจต้นทุน
 
@@ -172,3 +172,35 @@ check_return_records(env)
 ~~~
 
 The check compares 50 location balances against STLOC and product quantities and values against STMAS. It also checks the 17 imported drafts, linked return pickings, duplicate prevention and absence of posted entries. Use a fresh copy for each independent run.
+
+<a id="credits"></a>
+## Phase 10 | Partial returns and draft credits / คืนสินค้าและออกใบลดหนี้
+
+Use a separate database and filestore copied from Phase 8 **before** the Phase 9 reversals. Upgrade express_desktop and launch the lab with the same permissions and isolated settings as Phase 8.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab_p10 -u express_desktop --stop-after-init --no-http
+~~~
+
+ใช้สำเนาฐาน Phase 8 ที่ยังไม่ได้คืนสินค้า เปิดใบขายหรือใบซื้อที่เคลื่อนไหวสต็อกแล้ว กด **เลือกจำนวนคืน + ใบลดหนี้** กรอกจำนวนเฉพาะรายการที่ต้องการ ระบบแสดงยอดคืนแล้วและจำนวนที่เหลือให้ตรวจ ใส่เหตุผลแล้วกดยืนยัน
+
+| Source / ใบเดิม | Selection / จำนวนคืน | Before VAT | VAT | Credit / ลดหนี้ | Net / คงเหลือ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| LAB-P8-SALE | 1 of 2 · EX01 | 3,240.00 | 226.80 | 3,466.80 | 3,466.80 |
+| LAB-P8-BILL | 1 of 3 · EX02 | 3,240.00 | 226.80 | 3,466.80 | 6,933.60 |
+| LAB-P10-MULTI | Line 2 only · 1 of 2 | 2,850.00 | 199.50 | 3,049.50 | 19,313.50 |
+
+Quantities and prices come from the original Desktop draft and its completed shipment. The server accepts only source line IDs and requested quantities for the return lines. It reuses the price, discount, unit and exclusive 7% tax. Each return creates a completed picking and a draft refund together. Inconsistent totals roll back both. The lab does not issue payments or post invoices. Inventory cost follows the original valuation layers, not the gross credit amount.
+
+> ยอดลดหนี้ใช้ราคาหลังส่วนลดบวก VAT ส่วนมูลค่าสต็อกใช้ต้นทุนของรายการเดิม ตัวอย่างการคืนผู้ขายมีการปรับมูลค่าสต็อกเฉลี่ยเพิ่ม 118.39 บาทแยกจากใบลดหนี้ ยอดหน้าใบเดิมยังเท่าเดิม ตัวเลขหลังลดหนี้เป็นยอดเปรียบเทียบใน Desktop เท่านั้น ไม่มีการรับหรือจ่ายเงินจริง
+
+Only previously transferred, unposted local drafts without an earlier full reversal qualify. Use quantities supported by the product unit, up to two decimal places. A rounding conflict stops the return for review. After issuing a draft credit, continue through the partial return action for the remaining lines. Editing or cancelling the credits outside Desktop is outside this workflow.
+
+Run check_credits(page) from verify_credits.py once on a fresh Phase 10 browser session. It leaves three draft credits and their completed returns in the copy. Verify them from Odoo shell at the repository root.
+
+~~~python
+exec(open("verify_credits.py", encoding="utf-8").read())
+check_credit_records(env)
+~~~
+
+The readback checks the source links, VAT, totals and 50 product/location quantities. It attempts excess, duplicate and stale requests, then returns every remaining quantity in a savepoint. It verifies the full totals and the original stock values before rolling back the extra test operations.
