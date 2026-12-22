@@ -8,6 +8,11 @@ from odoo.exceptions import AccessError
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    express_return_id = fields.Many2one("stock.picking", copy=False, readonly=True,
+                                        check_company=True, ondelete="restrict")
+    express_return_reason = fields.Char(copy=False, readonly=True)
+    express_cancel_reason = fields.Char(copy=False, readonly=True)
+    express_return_adjustment = fields.Monetary(copy=False, readonly=True)
     express_stock_picking_id = fields.Many2one(
         "stock.picking", copy=False, readonly=True, check_company=True, ondelete="restrict")
     express_desktop_entry = fields.Boolean(copy=False, readonly=True)
@@ -36,19 +41,22 @@ class Desktop(models.AbstractModel):
         products = records("product.template", "stmas_")
         data["products"] = [dict(id=p.id, code=p.default_code, name=p.name,
                                  qty=p.qty_available, cost=p.standard_price) for p in products]
-        data["editable"] = (self.env.cr.dbname in ("express_bridge_lab", "express_bridge_lab_p8")
+        data["editable"] = (self.env.cr.dbname in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9")
                             and company.currency_id.name == "THB"
                             and self.env.user.has_group("account.group_account_invoice"))
         data["transfer"] = data["editable"] and self.env.user.has_group("stock.group_stock_user")
         data["warehouses"] = []
+        data["cancelled"] = []
         data["today"] = fields.Date.context_today(self)
         for key, kind in [("sales", "out_invoice"), ("bills", "in_invoice")]:
             docs = records("account.move", kind + "_").filtered(
                 lambda m: m.state == "draft" and m.move_type == kind and m.currency_id == company.currency_id)
             docs |= self.env["account.move"].search(domain + [
                 ("express_desktop_entry", "=", True), ("move_type", "=", kind),
-                ("state", "=", "draft"), ("currency_id", "=", company.currency_id.id)])
-            data[key] = [dict(id=m.id, picking=m.express_stock_picking_id.name,
+                ("state", "in", ["draft", "cancel"]), ("currency_id", "=", company.currency_id.id)])
+            invoices = [dict(id=m.id, cancelled=m.state == "cancel", returned=m.express_return_id.name,
+                              return_reason=m.express_return_reason, cancel_reason=m.express_cancel_reason,
+                              adjustment=m.express_return_adjustment, picking=m.express_stock_picking_id.name,
                               warehouse=m.express_stock_picking_id.picking_type_id.warehouse_id.code,
                               partner=m.partner_id.id, due=m.invoice_date_due,
                               version=m.write_date.isoformat(), local=m.express_desktop_entry, code=m.ref, name=m.partner_id.name, date=m.invoice_date,
@@ -58,6 +66,8 @@ class Desktop(models.AbstractModel):
                                           amount=l.price_subtotal) for l in m.invoice_line_ids
                                      if l.display_type == "product"])
                          for m in docs.sorted("invoice_date", reverse=True)]
+            data[key] = [d for d in invoices if not d["cancelled"]]
+            data["cancelled"].extend(d for d in invoices if d["cancelled"])
         data["stock"] = []
         for wh in self.env["stock.warehouse"].search(domain + [("code", "in", ["EX01", "EX02"])], order="code"):
             data["warehouses"].append(wh.code)
@@ -157,7 +167,7 @@ class Desktop(models.AbstractModel):
         if (not env.user.has_group("base.group_system")
                 or not env.user.has_group("stock.group_stock_user")
                 or not env.user.has_group("account.group_account_invoice")
-                or env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8")
+                or env.cr.dbname not in ("express_bridge_lab", "express_bridge_lab_p8", "express_bridge_lab_p9")
                 or env.company.currency_id.name != "THB"):
             raise AccessError("Inventory and billing access in the THB lab required")
         if warehouse not in ("EX01", "EX02") or kind not in ("sales", "bills"):

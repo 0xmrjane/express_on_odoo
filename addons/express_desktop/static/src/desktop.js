@@ -12,6 +12,7 @@ class Desktop extends Component {
             home: ["ภาพรวม", "th-large"], sales: ["ใบขาย", "file-text-o"],
             bills: ["ใบซื้อ", "shopping-cart"], stock: ["สต็อกแยกคลัง", "cubes"],
             products: ["สินค้า", "cube"], customers: ["ลูกค้า", "users"], vendors: ["ผู้จำหน่าย", "truck"],
+            cancelled: ["รายการยกเลิก", "ban"],
         };
         this.labels = {code:"รหัส", name:"ชื่อ", date:"วันที่", amount:"ยอดสุทธิ", base:"ก่อนภาษี",
             tax:"VAT", qty:"คงเหลือ", cost:"ต้นทุนเฉลี่ยบริษัท", loc:"คลัง", phone:"โทรศัพท์", address:"ที่อยู่"};
@@ -33,6 +34,30 @@ class Desktop extends Component {
     get estimate() {
         return this.state.form.lines.reduce((sum,l) =>
             sum + Math.round(l.qty*l.price*(100-l.discount))/100, 0);
+    }
+    startReverse(doc, action) {
+        this.state.error = "";
+        this.state.reverse = {doc, action, reason:"", kind:this.tab.kind};
+    }
+    async confirmReverse() {
+        if (this.state.busy) return;
+        const {doc, action, reason, kind} = this.state.reverse;
+        this.state.busy = true;
+        this.state.error = "";
+        try {
+            await this.orm.call("express.bridge", "desktop_reverse", [doc.id, doc.version, action, reason]);
+            this.state.reverse = null;
+            await this.reload();
+            if (action === "cancel") {
+                const old = this.state.tabs.find(t => t.kind === kind && t.id === doc.id);
+                if (old) this.close(old);
+                const entry = this.state.data.cancelled.find(r => r.id === doc.id);
+                if (entry) this.open("cancelled", entry);
+            }
+        } catch (e) {
+            if (!this.state.reverse) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
     }
     async confirmTransfer() {
         if (this.state.busy) return;
@@ -90,7 +115,7 @@ class Desktop extends Component {
         if (t.key === this.state.active) this.state.active = this.state.tabs[i-1].key;
     }
     get columns() {
-        if (["sales","bills"].includes(this.tab.kind)) return ["code","date","name","base","tax","amount"];
+        if (["sales","bills","cancelled"].includes(this.tab.kind)) return ["code","date","name","base","tax","amount"];
         if (this.tab.kind === "stock") return ["loc","code","name","qty","cost"];
         if (this.tab.kind === "products") return ["code","name","qty","cost"];
         return ["code","name","phone","address"];

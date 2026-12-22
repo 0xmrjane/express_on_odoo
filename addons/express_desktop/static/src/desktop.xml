@@ -4,7 +4,7 @@
  <aside>
   <button class="brand" title="ย่อหรือขยายเมนู" t-on-click="() => state.compact = !state.compact"><i class="fa fa-bars"/><span>Express Desktop</span></button>
   <t t-foreach="Object.keys(menu)" t-as="k" t-key="k">
-   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
+   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'cancelled'">ประวัติ</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
    <button t-att-title="menu[k][0]" t-att-class="{sel:tab.kind===k}" t-on-click="() => this.open(k)"><i t-att-class="'fa fa-'+menu[k][1]"/><span t-esc="menu[k][0]"/></button>
   </t>
   <footer><i class="fa fa-database"/> <span t-esc="state.data.company"/></footer>
@@ -60,14 +60,22 @@
    </article>
    <article t-else=""><p t-if="!rows.length">ไม่พบรายการในข้อมูลปัจจุบัน</p>
     <t t-foreach="rows" t-as="r" t-key="r.id">
-     <h4><t t-esc="r.name"/><em t-if="r.lines">Draft</em></h4>
-     <div class="tools" t-if="r.lines">
-      <b class="transfer-done" t-if="r.picking"><i class="fa fa-check-circle"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าแล้ว':'รับสินค้าแล้ว'"/> · <t t-esc="r.warehouse"/> · <t t-esc="r.picking"/></b>
-      <span t-elif="!r.local">เอกสารนำเข้า · ปิดการเคลื่อนไหวสต็อกเพื่อป้องกันการนับซ้ำ</span>
-      <button t-elif="state.data.transfer" class="primary transfer-start" t-att-disabled="state.busy" t-on-click="() => { state.error=''; state.transfer={doc:r,kind:tab.kind,warehouse:''}; }">
-       <i class="fa fa-cubes"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าออกจากคลัง':'รับสินค้าเข้าคลัง'"/>
-      </button>
+     <h4><t t-esc="r.name"/><em t-if="r.lines" t-esc="r.cancelled ? 'ยกเลิกแล้ว' : 'Draft'"/></h4>
+     <div class="tools" t-if="r.lines and r.local">
+      <span t-if="r.picking"><t t-esc="r.warehouse"/> · <t t-esc="r.picking"/></span>
+      <b class="transfer-done" t-if="r.picking and !r.returned"><i class="fa fa-check-circle"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าแล้ว':'รับสินค้าแล้ว'"/> · <t t-esc="r.warehouse"/></b>
+      <b class="return-done" t-if="r.returned">คืนแล้ว · <t t-esc="r.returned"/></b>
+      <t t-if="state.data.transfer and !r.cancelled">
+       <button t-if="!r.picking" class="primary transfer-start" t-att-disabled="state.busy" t-on-click="() => { state.error=''; state.transfer={doc:r,kind:tab.kind,warehouse:''}; }">
+        <i class="fa fa-cubes"/> <t t-esc="tab.kind==='sales'?'จ่ายสินค้าออกจากคลัง':'รับสินค้าเข้าคลัง'"/>
+       </button>
+       <button t-elif="!r.returned" class="refresh return-start" t-att-disabled="state.busy" t-on-click="() => this.startReverse(r,'return')"><i class="fa fa-undo"/> <t t-esc="tab.kind==='sales'?'รับคืนจากลูกค้า':'คืนผู้จำหน่าย'"/></button>
+       <button class="refresh neg cancel-start" t-att-disabled="state.busy" t-on-click="() => this.startReverse(r,'cancel')">ยกเลิกเอกสาร</button>
+      </t>
      </div>
+     <p t-if="r.lines and !r.local">เอกสารนำเข้า · ปิดการเคลื่อนไหวสต็อกเพื่อป้องกันการนับซ้ำ</p>
+     <p t-if="r.return_reason">เหตุผลที่คืน · <t t-esc="r.return_reason"/><span t-if="r.adjustment"> · ปรับมูลค่าสต็อก <t t-esc="money(r.adjustment)"/> บาท</span></p>
+     <p t-if="r.cancel_reason" class="cancelled-reason">เหตุผลที่ยกเลิก · <t t-esc="r.cancel_reason"/></p>
      <div class="facts"><div t-foreach="columns" t-as="c" t-key="c"><small t-esc="labels[c]"/><b t-esc="show(r,c)"/></div></div>
      <table t-if="r.lines"><thead><tr><th>สินค้า</th><th>จำนวน</th><th>ยอดก่อนภาษี</th></tr></thead><tbody>
       <tr t-foreach="r.lines" t-as="l" t-key="l_index"><td t-esc="l.name"/><td t-esc="l.qty"/><td t-esc="money(l.amount)"/></tr>
@@ -131,6 +139,27 @@
      <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
      <div class="tools"><button type="button" t-on-click="() => state.transfer=null">ยกเลิก</button>
       <button class="primary" type="submit" t-att-disabled="!tx.warehouse"><t t-esc="tx.kind==='sales'?'ยืนยันจ่ายสินค้า':'ยืนยันรับสินค้า'"/> <t t-esc="tx.warehouse"/></button></div>
+    </fieldset>
+   </form>
+  </div>
+  <div class="draft-shade" t-if="state.reverse">
+   <t t-set="rev" t-value="state.reverse"/>
+   <form role="dialog" aria-modal="true" aria-label="ตรวจสอบการย้อนรายการ" t-on-submit.prevent="confirmReverse">
+    <fieldset t-att-disabled="state.busy">
+     <h4><t t-esc="rev.action==='cancel'?'ยกเลิกเอกสาร':'คืนสินค้าทั้งใบ'"/> · <t t-esc="rev.doc.code"/></h4>
+     <t t-if="rev.doc.picking and !rev.doc.returned">
+      <p><b t-esc="rev.kind==='sales'?'รับกลับเข้าคลัง':'จ่ายคืนผู้จำหน่ายจากคลัง'"/> <t t-esc="rev.doc.warehouse"/> · <t t-esc="rev.doc.picking"/></p>
+      <table><thead><tr><th>สินค้า</th><th>จำนวนที่จะคืน</th></tr></thead>
+       <tbody><tr t-foreach="rev.doc.lines" t-as="l" t-key="l_index"><td t-esc="l.name"/><td t-esc="l.qty"/></tr></tbody>
+      </table>
+      <p class="notice">สต็อกจะเปลี่ยนทันที ระบบจะคืนมูลค่าตามรายการเดิมและบันทึกส่วนต่างต้นทุนเฉลี่ยถ้ามี</p>
+     </t>
+     <p t-else="" class="notice">ไม่มีการเคลื่อนไหวสต็อกเพิ่มเติม</p>
+     <p t-esc="rev.action==='cancel'?'เอกสารจะย้ายไปที่รายการยกเลิก โดยไม่มีการลงบัญชี':'เอกสารจะยังเป็น Draft และคืนซ้ำไม่ได้'"/>
+     <p><label style="display:block">เหตุผล<input name="reason" required="required" maxlength="200" t-model="rev.reason"/></label></p>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.reverse=null">กลับ</button>
+      <button class="primary" type="submit" t-att-disabled="!rev.reason.trim()" t-esc="rev.action==='cancel'?'ยืนยันยกเลิกเอกสาร':'ยืนยันคืนสินค้า'"/></div>
     </fieldset>
    </form>
   </div>
