@@ -55,3 +55,20 @@
  @media(max-width:1050px){.cards {grid-template-columns:repeat(2,1fr);} .panels {grid-template-columns:1fr;}}
  @media(max-width:760px){aside {width:62px;padding:0 8px;span,small {display:none;}} .cards {grid-template-columns:1fr;} header {flex-wrap:wrap;}}
 }
+.edesk {
+ .primary {background:#087e78;color:white;border-radius:8px;padding:10px 18px;font-weight:600;}
+ header .primary {margin-left:auto;margin-right:12px;}
+ .draft-shade {position:fixed;inset:0;z-index:1100;background:#10243c80;display:grid;place-items:center;}
+ form {width:95vw;max-width:980px;max-height:90vh;overflow:auto;background:white;border-radius:15px;box-shadow:0 18px 70px #10243c45;}
+ fieldset {min-width:760px;}
+ .entry {display:grid;grid-template-columns:1fr 1.5fr 1fr 1fr;gap:14px;padding:18px;}
+ .entry label {min-width:0;}
+ form input,form select {display:block;width:100%;border:1px solid #ccd9e5;padding:8px;border-radius:7px;background:white;margin-top:4px;}
+ form input[readonly] {background:#eef2f7;}
+ form td,form th {padding:10px;}
+ form td select {width:25vw;min-width:220px;max-width:340px;}
+ form td input {min-width:78px;}
+ form .tools {justify-content:space-between;border-top:1px solid #edf0f6;}
+ .notice {background:#fff5dc;color:#784815;}
+ button:disabled {opacity:.5;cursor:default;}
+}

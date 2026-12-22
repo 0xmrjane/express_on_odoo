@@ -19,6 +19,41 @@ class Desktop extends Component {
         this.open("home");
         onWillStart(() => this.reload());
     }
+    edit(row) {
+        const kind = this.tab.kind;
+        this.state.form = row ? JSON.parse(JSON.stringify({...row, kind})) : {
+            kind, code:"", date:this.state.data.today, due:"", partner:"", lines:[],
+        };
+        if (!row) this.addLine();
+        this.state.error = "";
+    }
+    addLine() {
+        this.state.form.lines.push({product:"", qty:1, price:0, discount:0});
+    }
+    get estimate() {
+        return this.state.form.lines.reduce((sum,l) =>
+            sum + Math.round(l.qty*l.price*(100-l.discount))/100, 0);
+    }
+    async saveDraft() {
+        if (this.state.busy) return;
+        this.state.busy = true;
+        this.state.error = "";
+        const form = this.state.form;
+        try {
+            const payload = {...form, partner:Number(form.partner), lines:form.lines.map(l=>({
+                product:Number(l.product), qty:Number(l.qty), price:Number(l.price), discount:Number(l.discount)
+            }))};
+            const id = await this.orm.call("express.bridge", "desktop_save", [payload]);
+            this.state.form = null;
+            await this.reload();
+            const doc = this.state.data[form.kind].find(d => d.id === id);
+            if (doc) this.open(form.kind, doc);
+        } catch (e) {
+            if (!this.state.form) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
+    }
+
     async reload() {
         this.state.busy = true;
         try {

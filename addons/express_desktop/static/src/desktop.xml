@@ -19,6 +19,9 @@
   <section t-key="tab.key">
    <header><div><h2 t-esc="tab.kind === 'home' ? 'ภาพรวมธุรกิจ' : tab.title"/><span t-if="tab.kind==='home'">เอกสารร่างและสต็อกใน Odoo · <t t-esc="state.data.currency"/></span>
     <span t-elif="tab.id" t-esc="menu[tab.kind][0]"/><span t-else=""><t t-esc="rows.length"/> รายการ</span></div>
+    <button class="primary" t-if="state.data.editable and ['sales','bills'].includes(tab.kind) and (!tab.id or rows.length)" t-att-disabled="state.busy" t-on-click="() => this.edit(tab.id ? this.rows[0] : null)">
+     <t t-esc="tab.id ? 'แก้ไขฉบับร่าง' : '+ สร้าง'+menu[tab.kind][0]"/>
+    </button>
     <button class="refresh" t-att-disabled="state.busy" t-on-click="reload"><i class="fa fa-refresh"/> อัปเดต <t t-esc="state.time"/></button>
    </header>
    <t t-if="tab.kind==='home'">
@@ -65,6 +68,44 @@
     </t>
    </article>
   </section>
+  <div class="draft-shade" t-if="state.form">
+   <t t-set="f" t-value="state.form"/>
+   <form role="dialog" aria-modal="true" aria-label="บันทึกเอกสารร่าง" t-on-submit.prevent="saveDraft">
+    <fieldset t-att-disabled="state.busy">
+     <h4><t t-esc="f.id ? 'แก้ไข' : 'สร้าง'"/><t t-esc="menu[f.kind][0]"/> <em>Draft</em></h4>
+     <p t-if="f.id and !f.local" class="notice">เอกสารจาก Express · การแก้ไขมีผลเฉพาะใน Odoo และอาจทำให้ยอดไม่ตรงเมื่อตรวจเทียบอีกครั้ง</p>
+     <div class="entry">
+      <label>เลขอ้างอิง<input name="ref" required="required" maxlength="50" t-model="f.code" t-att-readonly="f.id" placeholder="เช่น LAB-001"/></label>
+      <label><t t-esc="f.kind==='sales'?'ลูกค้า':'ผู้จำหน่าย'"/>
+       <select name="party" required="required" t-model="f.partner"><option value="">เลือกคู่ค้า</option>
+        <option t-foreach="state.data[f.kind==='sales'?'customers':'vendors']" t-as="a" t-key="a.id" t-att-value="a.id" t-esc="a.name"/>
+       </select>
+      </label>
+      <label>วันที่เอกสาร<input name="day" type="date" required="required" t-model="f.date"/></label>
+      <label>ครบกำหนด<input name="due" type="date" t-att-min="f.date" t-model="f.due"/></label>
+     </div>
+     <table><thead><tr><th>สินค้า</th><th>จำนวน</th><th>ราคา / หน่วย</th><th>ลด %</th><th>ก่อน VAT</th><th/></tr></thead>
+      <tbody><tr t-foreach="f.lines" t-as="l" t-key="l_index">
+       <td><select name="product" required="required" t-model="l.product"><option value="">เลือกสินค้า</option>
+        <option t-foreach="state.data.products" t-as="p" t-key="p.id" t-att-value="p.id"><t t-esc="p.code"/> · <t t-esc="p.name"/></option>
+       </select></td>
+       <td><input name="qty" type="number" min="0.01" step="0.01" required="required" t-model="l.qty"/></td>
+       <td><input name="price" type="number" min="0" step="0.01" required="required" t-model="l.price"/></td>
+       <td><input name="discount" type="number" min="0" max="100" step="0.01" required="required" t-model="l.discount"/></td>
+       <td t-esc="money(l.qty*l.price*(1-l.discount/100))"/>
+       <td><button type="button" title="ลบรายการ" t-att-disabled="f.lines.length===1" t-on-click="() => f.lines.splice(l_index,1)"><i class="fa fa-trash-o"/></button></td>
+      </tr></tbody>
+     </table>
+     <div class="tools"><button type="button" class="refresh" t-on-click="addLine">+ เพิ่มรายการ</button>
+      <span>ประมาณการรวม VAT 7% · <b t-esc="money(estimate*1.07)"/> บาท</span>
+     </div>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.form=null">ยกเลิก</button>
+      <button class="primary" type="submit">บันทึกฉบับร่าง</button></div>
+    </fieldset>
+   </form>
+  </div>
+
  </main>
 </div>
 </t></templates>
