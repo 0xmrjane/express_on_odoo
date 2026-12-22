@@ -1,0 +1,8 @@
+<odoo>
+  <record id="workspace" model="ir.actions.client">
+    <field name="name">Express Desktop</field>
+    <field name="tag">express_desktop.workspace</field>
+    <field name="path">express-desktop</field>
+  </record>
+  <menuitem id="desktop" name="Express Desktop" action="workspace" sequence="1" groups="base.group_system"/>
+</odoo>

@@ -1,0 +1,64 @@
+/** @odoo-module **/
+import { Component, useState, onWillStart } from "@odoo/owl";
+import { registry } from "@web/core/registry";
+import { useService } from "@web/core/utils/hooks";
+
+class Desktop extends Component {
+    static template = "express_desktop.Workspace";
+    static props = ["*"];
+    setup() {
+        this.orm = useService("orm");
+        this.menu = {
+            home: ["ภาพรวม", "th-large"], sales: ["ใบขาย", "file-text-o"],
+            bills: ["ใบซื้อ", "shopping-cart"], stock: ["สต็อกแยกคลัง", "cubes"],
+            products: ["สินค้า", "cube"], customers: ["ลูกค้า", "users"], vendors: ["ผู้จำหน่าย", "truck"],
+        };
+        this.labels = {code:"รหัส", name:"ชื่อ", date:"วันที่", amount:"ยอดสุทธิ", base:"ก่อนภาษี",
+            tax:"VAT", qty:"คงเหลือ", cost:"ต้นทุนเฉลี่ยบริษัท", loc:"คลัง", phone:"โทรศัพท์", address:"ที่อยู่"};
+        this.state = useState({data:{}, tabs:[], active:"", busy:false, compact:false});
+        this.open("home");
+        onWillStart(() => this.reload());
+    }
+    async reload() {
+        this.state.busy = true;
+        try {
+            this.state.data = await this.orm.call("express.bridge", "desktop_data", []);
+            this.state.time = new Date().toLocaleTimeString("th-TH");
+        } finally { this.state.busy = false; }
+    }
+    get tab() { return this.state.tabs.find(t => t.key === this.state.active); }
+    open(kind, row=null) {
+        const key = row ? kind + ":" + row.id : kind;
+        if (!this.state.tabs.some(t => t.key === key)) {
+            this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
+                q:"", loc:"", negative:false});
+        }
+        this.state.active = key;
+    }
+    close(t) {
+        const i = this.state.tabs.findIndex(x => x.key === t.key);
+        this.state.tabs.splice(i, 1);
+        if (t.key === this.state.active) this.state.active = this.state.tabs[i-1].key;
+    }
+    get columns() {
+        if (["sales","bills"].includes(this.tab.kind)) return ["code","date","name","base","tax","amount"];
+        if (this.tab.kind === "stock") return ["loc","code","name","qty","cost"];
+        if (this.tab.kind === "products") return ["code","name","qty","cost"];
+        return ["code","name","phone","address"];
+    }
+    get rows() {
+        const t = this.tab;
+        return this.state.data[t.kind].filter(r => t.id ? r.id === t.id :
+            (!t.loc || r.loc === t.loc) && (!t.negative || r.qty < 0) &&
+            this.columns.some(k => String(r[k]).toLowerCase().includes(t.q.trim().toLowerCase())));
+    }
+    get recent() {
+        return ["sales","bills"].flatMap(kind => this.state.data[kind].map(r => ({...r,kind})))
+            .sort((a,b) => b.date.localeCompare(a.date)).slice(0,7);
+    }
+    get shortages() { return this.state.data.stock.filter(r => r.qty < 0); }
+    money(n) { return n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+    total(kind) { return this.money(this.state.data[kind].reduce((s,r) => s+r.amount,0)); }
+    show(r,k) { return ["amount","tax","base","cost"].includes(k) ? this.money(r[k]) : r[k]; }
+}
+registry.category("actions").add("express_desktop.workspace", Desktop);

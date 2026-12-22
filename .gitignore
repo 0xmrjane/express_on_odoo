@@ -8,3 +8,5 @@ __pycache__/
 *.[cC][dD][xX]
 *.[fF][pP][tT]
 snapshot/
+preview.png
+preview_local.py

@@ -1,0 +1,70 @@
+<templates xml:space="preserve">
+<t t-name="express_desktop.Workspace">
+<div class="edesk" t-att-class="{smallnav:state.compact}" t-key="state.data.company">
+ <aside>
+  <button class="brand" title="ย่อหรือขยายเมนู" t-on-click="() => state.compact = !state.compact"><i class="fa fa-bars"/><span>Express Desktop</span></button>
+  <t t-foreach="Object.keys(menu)" t-as="k" t-key="k">
+   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
+   <button t-att-title="menu[k][0]" t-att-class="{sel:tab.kind===k}" t-on-click="() => this.open(k)"><i t-att-class="'fa fa-'+menu[k][1]"/><span t-esc="menu[k][0]"/></button>
+  </t>
+  <footer><i class="fa fa-database"/> <span t-esc="state.data.company"/></footer>
+ </aside>
+ <main>
+  <nav>
+   <div t-foreach="state.tabs" t-as="t" t-key="t.key" t-att-class="{sel:t.key===state.active}">
+    <button t-on-click="() => state.active=t.key"><i t-att-class="'fa fa-'+menu[t.kind][1]"/> <t t-esc="t.title"/></button>
+    <button t-if="t.kind !== 'home'" title="ปิดแท็บ" t-on-click="() => this.close(t)"><i class="fa fa-times"/></button>
+   </div>
+  </nav>
+  <section t-key="tab.key">
+   <header><div><h2 t-esc="tab.kind === 'home' ? 'ภาพรวมธุรกิจ' : tab.title"/><span t-if="tab.kind==='home'">เอกสารร่างและสต็อกใน Odoo · <t t-esc="state.data.currency"/></span>
+    <span t-elif="tab.id" t-esc="menu[tab.kind][0]"/><span t-else=""><t t-esc="rows.length"/> รายการ</span></div>
+    <button class="refresh" t-att-disabled="state.busy" t-on-click="reload"><i class="fa fa-refresh"/> อัปเดต <t t-esc="state.time"/></button>
+   </header>
+   <t t-if="tab.kind==='home'">
+    <div class="cards">
+     <button t-foreach="['sales','bills','products','customers']" t-as="k" t-key="k" t-on-click="() => this.open(k)">
+      <i t-att-class="'fa fa-'+menu[k][1]"/><span><t t-esc="menu[k][0]"/><t t-if="k_index lt 2">ร่าง · <t t-esc="state.data[k].length"/> ใบ</t></span>
+      <strong t-esc="k_index lt 2 ? total(k) : state.data[k].length"/>
+     </button>
+    </div>
+    <div class="panels">
+     <article><h4>เอกสารล่าสุด <em>Draft</em></h4>
+      <table><thead><tr><th>เอกสาร</th><th>วันที่</th><th>คู่ค้า</th><th>ยอดสุทธิ</th></tr></thead>
+       <tbody><tr t-foreach="recent" t-as="r" t-key="r.id" t-on-click="() => this.open(r.kind,r)">
+        <td><button t-esc="r.code"/></td><td t-esc="r.date"/><td t-esc="r.name"/><td t-esc="money(r.amount)"/>
+       </tr></tbody>
+      </table>
+     </article>
+     <div><article><h4>คงเหลือแยกคลัง</h4>
+      <button class="wh" t-foreach="['EX01','EX02']" t-as="loc" t-key="loc" t-on-click="() => { this.open('stock'); Object.assign(this.tab,{loc,q:'',negative:false}); }">
+       <i class="fa fa-cubes"/><t t-esc="loc"/><b t-esc="state.data.stock.filter(r=>r.loc===loc).reduce((s,r)=>s+r.qty,0)"/> <i class="fa fa-angle-right"/>
+      </button></article>
+      <article><h4>สต็อกติดลบ <em t-esc="shortages.length"/></h4>
+       <button class="wh" t-foreach="shortages" t-as="r" t-key="r.id" t-on-click="() => this.open('stock',r)"><span><t t-esc="r.code"/><small t-esc="r.loc"/></span><b class="neg" t-esc="r.qty"/></button>
+      </article></div>
+    </div>
+   </t>
+   <article t-elif="!tab.id">
+    <div class="tools"><input type="search" placeholder="ค้นหารหัส ชื่อ หรือข้อมูลในตาราง" t-model="tab.q"/>
+     <t t-if="tab.kind==='stock'"><select t-model="tab.loc"><option value="">ทุกคลัง</option><option>EX01</option><option>EX02</option></select>
+      <label><input type="checkbox" t-model="tab.negative"/> เฉพาะติดลบ</label></t>
+    </div>
+    <table><thead><tr><th t-foreach="columns" t-as="c" t-key="c" t-esc="labels[c]"/></tr></thead>
+    <tbody><tr t-foreach="rows" t-as="r" t-key="r.id" t-on-click="() => this.open(tab.kind,r)">
+     <td t-foreach="columns" t-as="c" t-key="c" t-att-class="{neg:c==='qty' and r.qty lt 0}"><button t-if="c==='code'" t-esc="r.code"/><t t-else="" t-esc="show(r,c)"/></td>
+    </tr></tbody></table><p t-if="!rows.length">ไม่พบรายการ</p>
+   </article>
+   <article t-else=""><p t-if="!rows.length">ไม่พบรายการในข้อมูลปัจจุบัน</p>
+    <t t-foreach="rows" t-as="r" t-key="r.id">
+     <h4><t t-esc="r.name"/><em t-if="r.lines">Draft</em></h4>
+     <div class="facts"><div t-foreach="columns" t-as="c" t-key="c"><small t-esc="labels[c]"/><b t-esc="show(r,c)"/></div></div>
+     <table t-if="r.lines"><thead><tr><th>สินค้า</th><th>จำนวน</th><th>ยอดก่อนภาษี</th></tr></thead><tbody>
+      <tr t-foreach="r.lines" t-as="l" t-key="l_index"><td t-esc="l.name"/><td t-esc="l.qty"/><td t-esc="money(l.amount)"/></tr>
+     </tbody></table>
+    </t>
+   </article>
+  </section>
+ </main>
+</div>
+</t></templates>
