@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.csv
+*.log
+*.conf
+*.env
+*.[dD][bB][fF]
+*.[cC][dD][xX]
+*.[fF][pP][tT]
+snapshot/
