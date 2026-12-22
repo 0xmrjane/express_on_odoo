@@ -108,6 +108,32 @@ from verify_editor import check_editor
 check_editor(page, "LAB-EXAMPLE-01")
 ~~~
 
-The test saves two drafts and leaves them in the test database. Each starts at THB 192.60, then changes to THB 321.00 after a quantity change and an additional line. Canceling the final edit must leave that total unchanged. The editor has no posting, payment or stock action. It rebuilds product lines on save. Use only simple lab drafts without payment terms or custom line metadata.
+The test saves two drafts and leaves them in the test database. Each starts at THB 192.60, then changes to THB 321.00 after a quantity change and an additional line. Canceling the final edit must leave that total unchanged. Saving the form does not post, pay or move stock. It rebuilds product lines on save. Use only simple lab drafts without payment terms or custom line metadata.
 
 ชุดทดสอบจะเพิ่มใบขายและใบซื้ออย่างละหนึ่งใบในฐานทดลอง ควรทดสอบระยะก่อนหน้าให้เสร็จก่อน เพราะสคริปต์เดิมตรวจจำนวนเอกสารแบบตายตัว การบันทึกจะสร้างบรรทัดสินค้าใหม่ ใช้กับเอกสารตัวอย่างแบบง่ายเท่านั้น หากข้อมูลเปลี่ยนระหว่างแก้ไข ให้ยกเลิกแล้วกดอัปเดตก่อนเปิดใหม่
+
+<a id="warehouse"></a>
+## Phase 8 | Warehouse deliveries and receipts / จ่ายและรับสินค้า
+
+Upgrade express_desktop before launching the lab. The new picking link requires a database upgrade. Use a separate copy named express_bridge_lab_p8 of the Phase 5 snapshot with 17 original drafts and no extra documents. Keep the filestore with the copy. Disable scheduled workers and delivery email. The Desktop requires Settings, Billing and Inventory access.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab_p8 -u express_desktop --stop-after-init --no-http
+~~~
+
+ใช้สำเนาฐานทดลองพร้อม filestore และอัปเกรดโมดูลก่อนเปิดใช้งาน ปิดงานตามเวลาและอีเมลแจ้งส่งของ ใช้บัญชีที่มีสิทธิ์ Settings, Billing และ Inventory เฉพาะใบใหม่ใน Desktop เท่านั้นที่จ่ายหรือรับได้ ทั้งฐาน express_bridge_lab และ express_bridge_lab_p8 รองรับการทำงานนี้
+
+1. Create a local draft with stock products. Saving alone leaves inventory unchanged.
+2. Select EX01 or EX02 on the document detail page. Confirming creates one completed picking for the entire document. Insufficient stock blocks delivery. Incoming unit cost uses the discounted line subtotal before VAT divided by quantity.
+3. Check the picking reference, warehouse balance and draft status. The Desktop blocks another transfer or edit. The lab supports one-step warehouses and untracked manual AVCO products. No partial transfers, backorders or returns are available from this screen.
+
+> จ่ายหรือรับได้ทั้งใบครั้งเดียว เลือกได้หนึ่งคลังต่อใบ ถ้าสินค้าไม่พอจะไม่จ่ายบางส่วน ราคาทุนรับเข้าคิดจากยอดหลังหักส่วนลดก่อน VAT หารจำนวน รองรับสินค้าต้นทุนเฉลี่ยที่ไม่ติดตามล็อตหรือซีเรียลและไม่ลงบัญชีอัตโนมัติ ยังไม่มีการคืนสินค้าใน Desktop ห้ามรันการตรวจยอดตั้งต้นซ้ำบนฐานที่เคลื่อนไหวแล้ว
+
+Run check_transfer(page, "LAB-P8") from verify_transfer.py on a fresh copy using an authenticated Playwright page. It first tries an unavailable warehouse and then saves a delivery and a receipt. In an Odoo shell from the repository root, run the following readback after the browser test.
+
+~~~python
+exec(open("verify_transfer.py", encoding="utf-8").read())
+check_transfer_records(env)
+~~~
+
+The test intentionally leaves two drafts and two completed pickings in the copy. For sample SKU 01-INTL-CL-600, EX01 goes from 14 to 12 and EX02 from 0 to 3. Use a fresh copy to repeat the test.

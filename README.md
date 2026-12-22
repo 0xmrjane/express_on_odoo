@@ -69,7 +69,15 @@ Open **ใบขาย** (customer invoices) or **ใบซื้อ** (vendor b
 > [!NOTE]
 > Changes stay in Odoo. Editing an imported draft may stop the next reconciliation. For a walkthrough, create a fresh draft instead. [Phase 7 setup and tests](docs/lab.md#editor)
 >
-> การแก้ไขมีผลเฉพาะใน Odoo หากแก้ใบที่นำเข้าจาก Express ระบบอาจหยุดเมื่อตรวจเทียบครั้งต่อไป แนะนำให้สร้างใบใหม่เมื่อลองใช้งาน ไม่มีปุ่มลงบัญชีหรือตัดสต็อกในหน้าจอนี้
+> การแก้ไขมีผลเฉพาะใน Odoo หากแก้ใบที่นำเข้าจาก Express ระบบอาจหยุดเมื่อตรวจเทียบครั้งต่อไป แนะนำให้สร้างใบใหม่เมื่อลองใช้งาน การบันทึกฉบับร่างไม่เปลี่ยนสต็อก
+
+## Warehouse selection / จ่ายและรับสินค้า
+
+Open a new Desktop draft and choose **จ่ายสินค้าออกจากคลัง** for a sale or **รับสินค้าเข้าคลัง** for a bill. Select EX01 or EX02 and confirm the full quantity once. The picking is completed immediately. The invoice stays in draft and the Desktop locks it against further edits.
+
+> เปิดใบที่สร้างใหม่ใน Desktop เลือกจ่ายหรือรับสินค้า เลือกคลังแล้วตรวจจำนวนทุกบรรทัดก่อนยืนยัน ระบบจะเปลี่ยนสต็อกทันทีและแสดงเลขใบส่งหรือใบรับ เอกสารบัญชียังเป็น Draft ใบที่นำเข้าจาก Express ไม่มีปุ่มนี้เพื่อป้องกันการนับซ้ำกับยอดตั้งต้น
+
+[Phase 8 lab walkthrough / คู่มือทดลองแยกคลัง](docs/lab.md#warehouse)
 
 ## Testing / ผลทดสอบ
 
@@ -85,6 +93,8 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Desktop / หน้าจอ | 7 เมนู · เปิดและปิดแท็บ · คงตัวกรอง | [verify_desktop.py](verify_desktop.py) |
 
 | Draft editor / ฟอร์มเอกสาร | สร้าง แก้ไข เพิ่มสินค้า และยกเลิกการแก้ไขทั้งใบขายและใบซื้อ | [verify_editor.py](verify_editor.py) |
+
+| Warehouse selection / เลือกคลัง | EX01 จ่าย 2 · EX02 รับ 3 · ไม่ลงบัญชี | [verify_transfer.py](verify_transfer.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 
