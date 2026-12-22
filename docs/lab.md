@@ -125,9 +125,9 @@ python /path/to/odoo-bin -d express_bridge_lab_p8 -u express_desktop --stop-afte
 
 1. Create a local draft with stock products. Saving alone leaves inventory unchanged.
 2. Select EX01 or EX02 on the document detail page. Confirming creates one completed picking for the entire document. Insufficient stock blocks delivery. Incoming unit cost uses the discounted line subtotal before VAT divided by quantity.
-3. Check the picking reference, warehouse balance and draft status. The Desktop blocks another transfer or edit. The lab supports one-step warehouses and untracked manual AVCO products. No partial transfers, backorders or returns are available from this screen.
+3. Check the picking reference, warehouse balance and draft status. The Desktop blocks another transfer or edit. The lab supports one-step warehouses and untracked manual AVCO products. Partial transfers and backorders are unsupported. Phase 9 adds full returns.
 
-> จ่ายหรือรับได้ทั้งใบครั้งเดียว เลือกได้หนึ่งคลังต่อใบ ถ้าสินค้าไม่พอจะไม่จ่ายบางส่วน ราคาทุนรับเข้าคิดจากยอดหลังหักส่วนลดก่อน VAT หารจำนวน รองรับสินค้าต้นทุนเฉลี่ยที่ไม่ติดตามล็อตหรือซีเรียลและไม่ลงบัญชีอัตโนมัติ ยังไม่มีการคืนสินค้าใน Desktop ห้ามรันการตรวจยอดตั้งต้นซ้ำบนฐานที่เคลื่อนไหวแล้ว
+> จ่ายหรือรับได้ทั้งใบครั้งเดียว เลือกได้หนึ่งคลังต่อใบ ถ้าสินค้าไม่พอจะไม่จ่ายบางส่วน ราคาทุนรับเข้าคิดจากยอดหลังหักส่วนลดก่อน VAT หารจำนวน รองรับสินค้าต้นทุนเฉลี่ยที่ไม่ติดตามล็อตหรือซีเรียลและไม่ลงบัญชีอัตโนมัติ การคืนทั้งใบอยู่ใน Phase 9 ห้ามรันการตรวจยอดตั้งต้นซ้ำบนฐานที่เคลื่อนไหวแล้ว
 
 Run check_transfer(page, "LAB-P8") from verify_transfer.py on a fresh copy using an authenticated Playwright page. It first tries an unavailable warehouse and then saves a delivery and a receipt. In an Odoo shell from the repository root, run the following readback after the browser test.
 
@@ -137,3 +137,38 @@ check_transfer_records(env)
 ~~~
 
 The test intentionally leaves two drafts and two completed pickings in the copy. For sample SKU 01-INTL-CL-600, EX01 goes from 14 to 12 and EX02 from 0 to 3. Use a fresh copy to repeat the test.
+
+<a id="returns"></a>
+## Phase 9 | Returns and cancellations / คืนสินค้าและยกเลิก
+
+Clone the database and filestore **after** the Phase 8 test into express_bridge_lab_p9. Upgrade express_desktop with the same addons path before starting the isolated server. Keep the Phase 8 permissions, single company, THB currency, manual inventory valuation and notification settings. Use the original DBF snapshot for verification.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab_p9 -u express_desktop --stop-after-init --no-http
+~~~
+
+| Action / คำสั่ง | Stock / สต็อก | Document / เอกสาร |
+| --- | --- | --- |
+| Customer return / รับคืนจากลูกค้า | Back into the original warehouse / รับกลับคลังเดิม | Draft |
+| Vendor return / คืนผู้จำหน่าย | Out of the original warehouse / จ่ายออกจากคลังเดิม | Draft |
+| Cancel / ยกเลิกเอกสาร | Reverse only if still outstanding / ย้อนเฉพาะใบที่ยังไม่คืน | Cancelled |
+| Cancel before transfer / ยกเลิกก่อนรับหรือจ่าย | No stock change / ไม่เปลี่ยนยอด | Cancelled |
+
+Enter a reason and review all quantities before confirming. Only unposted local Desktop drafts qualify. A completed return stays linked to the original picking. A failed reversal rolls back the cancellation. No partial returns, replacements, credit notes or payment reversals are included.
+
+> ตรวจเลขใบ คลังเดิม และจำนวนก่อนยืนยัน กรอกเหตุผลทุกครั้ง คืนได้ทั้งใบเฉพาะเอกสารที่สร้างใน Desktop และยังไม่เคยลงบัญชี เมื่อคืนแล้วจะคืนซ้ำไม่ได้ หากคืนผู้ขายแล้วสินค้าไม่พอ ระบบจะไม่ยกเลิกเอกสาร ไม่รองรับการคืนบางส่วน การออกใบลดหนี้ หรือการย้อนชำระเงิน
+
+### Cost reconciliation / การตรวจต้นทุน
+
+For a full reversal in this lab the target is the original transaction value. Odoo uses current average cost for an outgoing vendor return. When that differs from the original receipt, the addon uses the manual revaluation wizard for the difference and records the adjustment against the document. A nonzero difference without positive remaining company stock stops the operation. This is a lab policy for reversing test transfers.
+
+> ตัวอย่าง EX02 รับเข้า 3 ชิ้น มูลค่า 9,720.00 บาท ขณะคืน Odoo ตัดตามต้นทุนเฉลี่ย 10,069.71 บาท ระบบจึงบันทึกการปรับมูลค่าสต็อกเพิ่ม 349.71 บาท โดยแยกจากใบคืนสินค้า ไม่สร้างรายการบัญชี การปรับนี้เป็นมูลค่าระดับบริษัท ส่วนจำนวนสินค้าตรวจแยกตามคลัง
+
+Run check_returns(page) from verify_returns.py on the authenticated Phase 9 page with the LAB-P8 pair from the previous test. The browser check cancels the vendor bill with a return and returns the sale before cancelling it. From the repository root, use Odoo shell for the readback.
+
+~~~python
+exec(open("verify_returns.py", encoding="utf-8").read())
+check_return_records(env)
+~~~
+
+The check compares 50 location balances against STLOC and product quantities and values against STMAS. It also checks the 17 imported drafts, linked return pickings, duplicate prevention and absence of posted entries. Use a fresh copy for each independent run.

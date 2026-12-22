@@ -79,6 +79,14 @@ Open a new Desktop draft and choose **จ่ายสินค้าออกจ
 
 [Phase 8 lab walkthrough / คู่มือทดลองแยกคลัง](docs/lab.md#warehouse)
 
+## Returns & cancellations / คืนสินค้าและยกเลิกเอกสาร
+
+Open a Desktop draft to return the full shipment to its original warehouse or send the receipt back to the supplier. **Return** keeps the invoice in draft. **Cancel** reverses any outstanding transfer first, then moves the document to the cancellation history. Both actions require a reason.
+
+> เลือก **รับคืนจากลูกค้า** หรือ **คืนผู้จำหน่าย** เพื่อย้อนสินค้าทั้งใบโดยคงเอกสารเป็น Draft หากเลือก **ยกเลิกเอกสาร** ระบบจะย้อนเฉพาะรายการที่ยังไม่ได้คืน แล้วเก็บเอกสารพร้อมเหตุผลและเลขใบคืนไว้ในเมนู **รายการยกเลิก** หากยังไม่เคยรับหรือจ่ายสินค้า การยกเลิกจะไม่เปลี่ยนสต็อก
+
+[Phase 9 reconciliation / ตรวจสอบยอดหลังคืนสินค้า](docs/lab.md#returns)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -95,6 +103,8 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Draft editor / ฟอร์มเอกสาร | สร้าง แก้ไข เพิ่มสินค้า และยกเลิกการแก้ไขทั้งใบขายและใบซื้อ | [verify_editor.py](verify_editor.py) |
 
 | Warehouse selection / เลือกคลัง | EX01 จ่าย 2 · EX02 รับ 3 · ไม่ลงบัญชี | [verify_transfer.py](verify_transfer.py) |
+
+| Returns / คืนสินค้า | ยอดตรง 50 คู่สินค้า–คลัง · ไม่มีรายการบัญชีที่ผ่านรายการ | [verify_returns.py](verify_returns.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 
