@@ -1,90 +1,86 @@
-# Express on Odoo 18
+# Express on Odoo 18 Community
 
-## ภาษาไทย
+[Desktop preview / ภาพหน้าจอ](#desktop) · [Quick start / เริ่มใช้งาน](#start) · [Lab guide / คู่มือทดสอบ](docs/lab.md) · [Roadmap / แผนพัฒนา](PLAN.md)
 
-ตัวเชื่อมทางเดียวสำหรับฐานทดลอง อ่านสำเนา DBF ภาษาไทยจาก Express แล้วสร้างหรือแก้ไขข้อมูลหลักใน Odoo 18 ผ่าน ORM
+## Overview / ภาพรวม
 
-1. **Phase 1** วางโฟลเดอร์โครงการข้าง ExpressI แล้วรัน python inspect_dbf.py เพื่อดูโครงสร้างและผลจับคู่ตาราง
-2. **Phase 2** รัน python export_preview.py เพื่อดูชื่อและรหัสใน CSV เก็บผลลัพธ์ไว้ในเครื่อง ไม่ต้องนำ CSV เข้าก่อนซิงค์
-3. **Phase 3** เพิ่มโฟลเดอร์ addons ของโครงการใน addons_path แล้วติดตั้ง express_bridge บนฐานทดลองใหม่ express_bridge_lab โดยไม่โหลด demo ของ Odoo
-4. คัดลอก ARMAS.DBF, APMAS.DBF และ STMAS.DBF จาก ExpressI/test ชุดเดียวกันมาไว้ใน snapshot ที่รากโครงการ เปิด Odoo shell จากรากโครงการด้วยฐานนี้ แล้วรันคำสั่งด้านล่าง สคริปต์จะตั้งค่าฐาน บริษัท และพาธ เรียกงานจริง บันทึกผล แล้วทดสอบการแก้ชื่อในสำเนาชั่วคราวและย้อนกลับ
+**Express on Odoo** imports customers, vendors, products, draft invoices and opening stock from Express DBF snapshots into an isolated Odoo 18 database. The Thai desktop lets you check an invoice, look up stock in another tab and return to the same filtered list.
 
-แนวทางนี้ใช้บริษัทเดียวและชุดทดสอบเดียว ถ้าต้องการลองตามเวลาให้เปิด Scheduled Actions → Express Bridge - Sync master data และเปิด cron worker งานจะอ่านสำเนาทุก 15 นาที ต้องอัปเดตสำเนาเองเมื่อข้อมูลต้นทางเปลี่ยน การรันซ้ำจะเขียนทับฟิลด์ที่เชื่อมไว้จาก Express และไม่ลบรายการที่หายไป ห้ามใช้กับฐานจริง
+> **Express on Odoo** ช่วยให้ทดลองย้ายข้อมูลจาก Express เข้า Odoo ทีละส่วน เริ่มจากคู่ค้าและสินค้า แล้วตรวจยอดใบขาย ใบซื้อ และสต็อกแยกคลัง เปิดหลายแท็บเพื่อตรวจเอกสารเทียบกับสินค้าคงเหลือได้โดยไม่ต้องค้นหาใหม่
 
-## English
+![Express Desktop showing draft totals, recent documents, warehouse balances and shortages](docs/images/overview.png)
 
-This lab imports CP874 master records from a local, consistent DBF snapshot. Phase 1 inspects schemas and joins. Phase 2 exports optional previews. Phase 3 reads DBFs directly through the Odoo addon.
+*Odoo 18 interface with fictional example data · ภาพจากหน้าจอ Odoo 18 ใช้ข้อมูลสมมติเพื่อสาธิต*
 
-Add this repository's addons directory to the existing Odoo 18 addons_path. Create an empty express_bridge_lab database and install express_bridge without demo data. From the repository root, put the three test files listed below in snapshot/ and run the following with your local Odoo connection settings.
+<a id="desktop"></a>
+## Screenshots / ภาพหน้าจอ
 
-~~~sh
-python /path/to/odoo-bin shell -d express_bridge_lab --no-http
-~~~
+<details>
+<summary><strong>01 · Review a draft invoice / ตรวจยอดใบขายก่อนลงบัญชี</strong></summary>
 
-~~~python
-exec(open("verify_lab.py").read())
-~~~
+Open a document from the overview to compare line items, the untaxed amount, VAT and the final total.
 
-| Source | Target | Fields |
+> คลิกเลขเอกสารเพื่อดูรายการสินค้า ยอดก่อนภาษี VAT และยอดสุทธิในแท็บใหม่ โดยเอกสารยังอยู่ในสถานะร่าง
+
+![Draft invoice with its product lines and VAT breakdown](docs/images/invoice.png)
+
+</details>
+
+<details>
+<summary><strong>02 · Check stock by warehouse / ตรวจสินค้าคงเหลือแยกคลัง</strong></summary>
+
+Choose a warehouse or show only negative quantities. The cost column shows the company average.
+
+> เลือกคลังแล้วค้นหาสินค้า หรือเลือก **เฉพาะติดลบ** เพื่อดูรายการที่ควรตรวจสอบ จำนวนคงเหลือแยกตามคลัง ส่วนต้นทุนเฉลี่ยแสดงในระดับบริษัท
+
+![Warehouse EX01 with product codes, on-hand quantities and average costs](docs/images/stock.png)
+
+</details>
+
+## Workflow / ขั้นตอนการทำงาน
+
+| Step / ขั้นตอน | What happens in Odoo | ผลที่ตรวจสอบได้ |
 | --- | --- | --- |
-| ARMAS.DBF | res.partner | Customer rank, reference, name, phone, two address lines, ZIP |
-| APMAS.DBF | res.partner | Vendor rank, reference, name, phone, two address lines, ZIP |
-| STMAS.DBF | product.template | Name, internal reference, original unit code |
+| 01 · [Master data](addons/express_bridge) | Match customers, vendors and products by source ID. | รันซ้ำแล้วไม่สร้างคู่ค้าหรือสินค้าซ้ำ |
+| 02 · [Drafts](addons/express_bridge/invoices.py) | Compare invoice lines, discounts, VAT and totals. | หากยอดต่าง ระบบหยุดให้ตรวจโดยไม่เขียนทับเอกสาร |
+| 03 · [Opening stock](addons/express_bridge_stock) | Load quantities and values once per warehouse. | เทียบยอดสินค้าและมูลค่ากับ Express รวมรายการติดลบ |
+| 04 · [Desktop](addons/express_desktop) | Browse imported records in read-only tabs. | เปิดเอกสารและสลับแท็บโดยเก็บคำค้นกับตัวกรองไว้ |
 
-The script sets express_bridge.folder, express_bridge.database and express_bridge.company, triggers the scheduled action and **commits** the sample import. It expects 8 customers, 4 vendors and 31 products. It repeats the import and tests a temporary name change with rollback.
+<a id="start"></a>
+## Quick Start / เริ่มใช้งาน
 
-The 15-minute action ships disabled. Enable it in Scheduled Actions with a running cron worker only for this lab. Refresh the snapshot separately between runs. Each run scans all three files and writes changed fields only. A failed import rolls back as a batch. Missing rows are retained. External IDs use express_test plus table and code. Different tables stay separate, even for the same business. Do not switch datasets or mix in existing contacts.
+> [!IMPORTANT]
+> **Test database only.** The scripts commit records and complete opening stock moves. They leave invoices as drafts and use manual inventory valuation.
+>
+> **ใช้เฉพาะฐานทดสอบ** สคริปต์บันทึกข้อมูลและยืนยันการเคลื่อนไหวสต็อกตั้งต้นจริงในฐานนี้ ใบขายและใบซื้อยังเป็นฉบับร่าง และไม่มีการลงบัญชีสต็อกอัตโนมัติ
 
-Unit conversion, prices, tax IDs, balances, stock moves and invoices are outside this test. Review Odoo defaults before using any product. See [PLAN.md](PLAN.md) for the roadmap.
+1. Add this repository’s [addons](addons) directory to the Odoo 18 addons path. Create an empty database named `express_bridge_lab` without demo data.
+2. Follow the [lab guide](docs/lab.md) in order using a consistent local DBF snapshot. The sample files are excluded from Git.
+3. Install `express_desktop` and open **Express Desktop** from the app menu as a Settings user.
 
-## Phase 4 | ใบขายและใบซื้อแบบร่าง
+> เพิ่มโฟลเดอร์ `addons` ใน `addons_path` สร้างฐานเปล่า `express_bridge_lab` โดยไม่โหลดข้อมูลสาธิต แล้วทำตาม[คู่มือทดสอบ](docs/lab.md) ทีละขั้น ใช้สำเนา DBF จากชุดเดียวกัน เมื่อติดตั้งครบแล้ว ให้เปิด **Express Desktop** ด้วยบัญชีที่มีสิทธิ์ Settings
 
-ใช้เฉพาะฐาน express_bridge_lab หลังทำ Phase 3 แล้ว คัดลอก ARTRN.DBF, APTRN.DBF และ STCRD.DBF จากชุดเดียวกับข้อมูลหลักไปไว้ใน snapshot เปิด Odoo shell ใหม่ตามคำสั่งด้านบนแล้วรัน
+## Testing / ผลทดสอบ
 
-~~~python
-exec(open("verify_drafts.py").read())
-~~~
+The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
 
-สคริปต์จะเปลี่ยนสกุลเงินบริษัทเป็นบาทหากฐานยังไม่มีรายการบัญชี สร้างภาษีทดลอง 7% สำหรับซื้อและขาย และบันทึกใบแจ้งหนี้ลูกค้า HS/IV กับใบเรียกเก็บเงินผู้ขาย HP/RR เป็น Draft ตรวจผลใน draft_check.csv ที่รากโครงการ ไฟล์นี้ถูกสร้างใหม่ทุกครั้งที่ทดสอบสำเร็จ
+> ผลด้านล่างมาจากการทดสอบในฐานแยก ภาพประกอบใช้ข้อมูลสมมติอีกชุดหนึ่ง
 
-รองรับชุดทดสอบที่มี 10 ใบขายและ 7 ใบซื้อ ไม่รวมยอดยกมา IVBF/RRBF การรับจ่ายเงิน ใบปรับปรุง และการเคลื่อนไหวสต็อก หากข้อมูลเปลี่ยนระบบจะหยุดให้ตรวจ ไม่เขียนทับเอกสารเดิม ไม่ผูกกับงานอัตโนมัติของ Phase 3
+| Check / รายการ | Lab result / ผลทดสอบ | Script |
+| --- | --- | --- |
+| Master data / ข้อมูลหลัก | 8 customers · 4 vendors · 31 products | [verify_lab.py](verify_lab.py) |
+| Draft reconciliation / กระทบยอดเอกสาร | 10 ใบขาย · 7 ใบซื้อ · ผลต่าง 0.00 บาท | [verify_drafts.py](verify_drafts.py) |
+| Opening stock / สต็อกตั้งต้น | 25 รหัส × 2 คลัง · ตรงกัน 50 รายการ | [verify_stock.py](verify_stock.py) |
+| Desktop / หน้าจอ | 7 เมนู · เปิดและปิดแท็บ · คงตัวกรอง | [verify_desktop.py](verify_desktop.py) |
 
-### Draft reconciliation in English
+## Known Limitations / ข้อจำกัดปัจจุบัน
 
-After Phase 3, add ARTRN.DBF, APTRN.DBF and STCRD.DBF from the same snapshot. Restart the Odoo shell and execute the snippet above. This manual lab script switches the company to THB only when no moves exist, adds separate 7% test taxes and commits the sample drafts. It expects exactly 10 customer invoices and 7 vendor bills in the entire database. Do not use it in production.
+The lab assumes one company and a specific sample dataset. Only master data supports scheduled imports, disabled by default. Desktop refresh reads Odoo. Opening stock is a one-time load, and later transfers are outside the reconciliation.
 
-The importer checks the party, date, product, quantity, price, line discount, subtotal, tax and gross total. Kit allocations are excluded. Only tax-exclusive examples with unit factor 1 and no header discount or advance are supported. Opening balances, adjustments, payments and stock transfers are outside this run. No posting or automatic refresh is performed.
+> ระบบทดสอบรองรับบริษัทเดียวและตรวจตามชุดข้อมูลตัวอย่าง งานตามเวลาครอบคลุมเฉพาะข้อมูลหลักและปิดไว้เมื่อเริ่มต้น ปุ่มอัปเดตบนหน้าจออ่านข้อมูลจาก Odoo เท่านั้น การตรวจสต็อกครอบคลุมยอดตั้งต้น ยังไม่รวมการโอนย้ายภายหลัง
 
-The verification repeats the import, simulates a price edit inside a savepoint and rolls it back after confirming the conflict. Review the regenerated draft_check.csv locally. Existing drafts with differences require manual review. The Phase 3 scheduled action remains limited to master data.
+## License / สัญญาอนุญาต
 
-## Phase 5 | สต็อกตั้งต้นแยกคลัง
+All three Odoo addons declare **LGPL-3** in their manifests.
 
-ใช้เฉพาะ express_bridge_lab หลัง Phase 4 ที่ยังไม่มีสต็อก ติดตั้ง express_bridge_stock จาก addons แล้วคัดลอก STLOC.DBF จากชุดเดียวกับ STMAS.DBF ไปไว้ใน snapshot เปิด Odoo shell ใหม่ที่รากโครงการแล้วรัน
-
-~~~python
-exec(open("verify_stock.py").read())
-~~~
-
-รอบแรกสร้างคลัง EX01 และ EX02 เปิดการติดตามสต็อกให้สินค้า 25 รหัส และเปลี่ยนหมวดสินค้าเป็น Express Lab AVCO ใช้การตีราคาแบบไม่ลงบัญชีอัตโนมัติ บันทึกรายการสต็อกจริงเฉพาะในฐานทดสอบ เอกสารบัญชี 17 ใบต้องคงสถานะร่าง ตรวจยอดรายสินค้าใน stock_check.csv ที่สร้างในเครื่อง
-
-ใช้ LOCBAL และ LOCVAL เป็นยอดตั้งต้น ไม่บวกความเคลื่อนไหวเดิมซ้ำ ต้นทุนรายคลังคำนวณจากมูลค่าหารจำนวน ส่วน Odoo เก็บต้นทุนเฉลี่ยระดับบริษัท ยอดติดลบสองรายการมี UNITPR เป็นศูนย์ จึงใช้มูลค่าติดลบหารจำนวนติดลบ ควรตรวจสอบต้นเหตุและหน่วยนับก่อนใช้จริง รอบถัดไปตรวจอย่างเดียว หากต่างจะหยุดโดยไม่ปรับยอดทับ
-
-### Opening stock lab
-
-Install express_bridge_stock in the Phase 4 lab with empty inventory. Copy STLOC.DBF from the same snapshot as STMAS.DBF and run the snippet above in a fresh Odoo shell. The first run commits completed stock moves, changes the 25 mapped products to a dedicated manual-valuation AVCO category and creates EX01 and EX02. No invoice posting or historical replay is involved.
-
-The test compares all 50 SKU/location pairs against stock quants and opening valuation layers, including zero rows, then checks product totals and company-wide average costs. The local stock_check.csv separates the source unit price from the implied opening cost per location. For negative quantities with zero UNITPR, signed LOCVAL divided by LOCBAL supplies the initial cost. Review shortages and unit mappings before further use.
-
-This is a one-time opening balance import. Repeats check the same snapshot without adding moves. The location calculation only covers opening layers, not subsequent transfers. No cron is enabled for stock.
-
-## Phase 6 | Express Desktop
-
-ติดตั้ง express_desktop หลัง Phase 5 แล้วเปิด Express Desktop จากเมนูแอป Odoo 18 หรือไปที่ /odoo/express-desktop ด้วยผู้ใช้กลุ่ม Settings
-
-เมนูซ้ายเปิดภาพรวม ใบขาย ใบซื้อ สต็อกแยกคลัง สินค้า ลูกค้า และผู้จำหน่าย กดแถวเพื่อเปิดรายละเอียดในแท็บใหม่ กด × เพื่อปิดแท็บ คำค้นและตัวกรองจะอยู่จนปิดแท็บหรือโหลดหน้าเว็บใหม่ ปุ่มอัปเดตอ่านข้อมูลล่าสุดจาก Odoo เท่านั้น ไม่มีการสั่งซิงค์ DBF หรือบันทึกบัญชี
-
-### Desktop workspace
-
-Install express_desktop after Phase 5. Open the app as a Settings user. This Thai, read-only Odoo client action shows imported company-currency drafts, products and contacts for the current company. Warehouse counts use internal quants under EX01 and EX02. Cost is the company average. Tabs live in memory while this action is open. Refresh reads Odoo without running an import.
-
-For the sample database, call check_desktop(page) from verify_desktop.py with an authenticated synchronous Playwright page at /odoo/express-desktop. The test opens lists and details, checks warehouse totals and shortages, closes an invoice, and returns to the filtered stock tab. Playwright is only needed for this browser test.
+> โมดูล Odoo ทั้งสามตัวระบุสัญญาอนุญาต **LGPL-3** ในไฟล์ manifest
