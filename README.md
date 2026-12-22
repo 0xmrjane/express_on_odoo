@@ -36,3 +36,23 @@ The script sets express_bridge.folder, express_bridge.database and express_bridg
 The 15-minute action ships disabled. Enable it in Scheduled Actions with a running cron worker only for this lab. Refresh the snapshot separately between runs. Each run scans all three files and writes changed fields only. A failed import rolls back as a batch. Missing rows are retained. External IDs use express_test plus table and code. Different tables stay separate, even for the same business. Do not switch datasets or mix in existing contacts.
 
 Unit conversion, prices, tax IDs, balances, stock moves and invoices are outside this test. Review Odoo defaults before using any product. See [PLAN.md](PLAN.md) for the roadmap.
+
+## Phase 4 | ใบขายและใบซื้อแบบร่าง
+
+ใช้เฉพาะฐาน express_bridge_lab หลังทำ Phase 3 แล้ว คัดลอก ARTRN.DBF, APTRN.DBF และ STCRD.DBF จากชุดเดียวกับข้อมูลหลักไปไว้ใน snapshot เปิด Odoo shell ใหม่ตามคำสั่งด้านบนแล้วรัน
+
+~~~python
+exec(open("verify_drafts.py").read())
+~~~
+
+สคริปต์จะเปลี่ยนสกุลเงินบริษัทเป็นบาทหากฐานยังไม่มีรายการบัญชี สร้างภาษีทดลอง 7% สำหรับซื้อและขาย และบันทึกใบแจ้งหนี้ลูกค้า HS/IV กับใบเรียกเก็บเงินผู้ขาย HP/RR เป็น Draft ตรวจผลใน draft_check.csv ที่รากโครงการ ไฟล์นี้ถูกสร้างใหม่ทุกครั้งที่ทดสอบสำเร็จ
+
+รองรับชุดทดสอบที่มี 10 ใบขายและ 7 ใบซื้อ ไม่รวมยอดยกมา IVBF/RRBF การรับจ่ายเงิน ใบปรับปรุง และการเคลื่อนไหวสต็อก หากข้อมูลเปลี่ยนระบบจะหยุดให้ตรวจ ไม่เขียนทับเอกสารเดิม ไม่ผูกกับงานอัตโนมัติของ Phase 3
+
+### Draft reconciliation in English
+
+After Phase 3, add ARTRN.DBF, APTRN.DBF and STCRD.DBF from the same snapshot. Restart the Odoo shell and execute the snippet above. This manual lab script switches the company to THB only when no moves exist, adds separate 7% test taxes and commits the sample drafts. It expects exactly 10 customer invoices and 7 vendor bills in the entire database. Do not use it in production.
+
+The importer checks the party, date, product, quantity, price, line discount, subtotal, tax and gross total. Kit allocations are excluded. Only tax-exclusive examples with unit factor 1 and no header discount or advance are supported. Opening balances, adjustments, payments and stock transfers are outside this run. No posting or automatic refresh is performed.
+
+The verification repeats the import, simulates a price edit inside a savepoint and rolls it back after confirming the conflict. Review the regenerated draft_check.csv locally. Existing drafts with differences require manual review. The Phase 3 scheduled action remains limited to master data.
