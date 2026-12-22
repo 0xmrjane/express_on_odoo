@@ -56,3 +56,23 @@ After Phase 3, add ARTRN.DBF, APTRN.DBF and STCRD.DBF from the same snapshot. Re
 The importer checks the party, date, product, quantity, price, line discount, subtotal, tax and gross total. Kit allocations are excluded. Only tax-exclusive examples with unit factor 1 and no header discount or advance are supported. Opening balances, adjustments, payments and stock transfers are outside this run. No posting or automatic refresh is performed.
 
 The verification repeats the import, simulates a price edit inside a savepoint and rolls it back after confirming the conflict. Review the regenerated draft_check.csv locally. Existing drafts with differences require manual review. The Phase 3 scheduled action remains limited to master data.
+
+## Phase 5 | สต็อกตั้งต้นแยกคลัง
+
+ใช้เฉพาะ express_bridge_lab หลัง Phase 4 ที่ยังไม่มีสต็อก ติดตั้ง express_bridge_stock จาก addons แล้วคัดลอก STLOC.DBF จากชุดเดียวกับ STMAS.DBF ไปไว้ใน snapshot เปิด Odoo shell ใหม่ที่รากโครงการแล้วรัน
+
+~~~python
+exec(open("verify_stock.py").read())
+~~~
+
+รอบแรกสร้างคลัง EX01 และ EX02 เปิดการติดตามสต็อกให้สินค้า 25 รหัส และเปลี่ยนหมวดสินค้าเป็น Express Lab AVCO ใช้การตีราคาแบบไม่ลงบัญชีอัตโนมัติ บันทึกรายการสต็อกจริงเฉพาะในฐานทดสอบ เอกสารบัญชี 17 ใบต้องคงสถานะร่าง ตรวจยอดรายสินค้าใน stock_check.csv ที่สร้างในเครื่อง
+
+ใช้ LOCBAL และ LOCVAL เป็นยอดตั้งต้น ไม่บวกความเคลื่อนไหวเดิมซ้ำ ต้นทุนรายคลังคำนวณจากมูลค่าหารจำนวน ส่วน Odoo เก็บต้นทุนเฉลี่ยระดับบริษัท ยอดติดลบสองรายการมี UNITPR เป็นศูนย์ จึงใช้มูลค่าติดลบหารจำนวนติดลบ ควรตรวจสอบต้นเหตุและหน่วยนับก่อนใช้จริง รอบถัดไปตรวจอย่างเดียว หากต่างจะหยุดโดยไม่ปรับยอดทับ
+
+### Opening stock lab
+
+Install express_bridge_stock in the Phase 4 lab with empty inventory. Copy STLOC.DBF from the same snapshot as STMAS.DBF and run the snippet above in a fresh Odoo shell. The first run commits completed stock moves, changes the 25 mapped products to a dedicated manual-valuation AVCO category and creates EX01 and EX02. No invoice posting or historical replay is involved.
+
+The test compares all 50 SKU/location pairs against stock quants and opening valuation layers, including zero rows, then checks product totals and company-wide average costs. The local stock_check.csv separates the source unit price from the implied opening cost per location. For negative quantities with zero UNITPR, signed LOCVAL divided by LOCBAL supplies the initial cost. Review shortages and unit mappings before further use.
+
+This is a one-time opening balance import. Repeats check the same snapshot without adding moves. The location calculation only covers opening layers, not subsequent transfers. No cron is enabled for stock.
