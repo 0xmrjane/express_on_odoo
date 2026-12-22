@@ -204,3 +204,38 @@ check_credit_records(env)
 ~~~
 
 The readback checks the source links, VAT, totals and 50 product/location quantities. It attempts excess, duplicate and stale requests, then returns every remaining quantity in a savepoint. It verifies the full totals and the original stock values before rolling back the extra test operations.
+
+<a id="void-credit"></a>
+## Phase 11 | Cancel a draft credit / ยกเลิกใบลดหนี้และย้อนสต็อก
+
+Copy the Phase 10 database and its filestore after all three sample credits have been saved. Use express_bridge_lab_p11 and the same isolated settings, permissions and snapshot files. Upgrade the addon before opening the workspace.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab_p11 -u express_desktop --stop-after-init --no-http
+~~~
+
+Select a draft under **ใบลดหนี้**. Click **ยกเลิกใบลดหนี้** and check the direction and warehouse. Enter a reason, then confirm. The action reverses the entire selected credit. Other active credits stay in effect. The cancellation, stock picking and AVCO adjustments are committed together. The original invoice remains a draft. No payments or journal postings are made.
+
+> ใช้สำเนาฐาน Phase 10 ที่มีใบลดหนี้ร่างครบ 3 ใบพร้อม filestore เลือกใบที่ต้องการยกเลิก ตรวจทิศทาง จำนวนสินค้า และยอดรวมภาษี ใส่เหตุผลก่อนยืนยัน หากสต็อกพร้อมจ่ายไม่พอ ระบบจะหยุดและคงใบลดหนี้เดิมไว้ เมื่อสำเร็จให้ดูเลขใบย้อนในเมนูรายการยกเลิก การออกใบลดหนี้ใหม่ใช้เลขใหม่เสมอ
+
+| Credit / ใบลดหนี้ | Stock reversal / ย้อนสต็อก | Credit incl. VAT / ยอดที่คืนกลับ | Source total / ยอดใบต้นทาง |
+| --- | --- | ---: | ---: |
+| CN-30-01 | EX01 · −1 · 02-GIGA-6VX7 | 3,049.50 | 22,363.00 |
+| CN-23-01 | EX02 · +1 · 01-INTL-CL-600 | 3,466.80 | 10,400.40 |
+| CN-22-01 | EX01 · −1 · 01-INTL-CL-600 | 3,466.80 | 6,933.60 |
+
+This restores the balances just before the three credits, including the valid Phase 8 and Phase 10 deliveries and receipt. The original opening balance is a different checkpoint. Manual valuation adjustments are identified by the original picking, return and document reference. If those adjustments cannot be reconciled, review the transaction before retrying.
+
+> มูลค่าสต็อกหลังยกเลิกเท่ากับ 403,121.24 บาท ซึ่งรวมผลจากการซื้อขายก่อนออกใบลดหนี้ไว้แล้ว ยอดเปรียบเทียบบน Desktop ไม่นับใบลดหนี้ที่ยกเลิก ส่วนเอกสารต้นทางยังเป็น Draft ไม่ใช่หลักฐานรับหรือจ่ายเงิน
+
+### Repeat the checks / ทดสอบซ้ำ
+
+1. In Odoo shell at the repository root, load verify_void.py and run check_blocked_void(env) before cancelling. The test rolls back a temporary reservation.
+2. Call check_void_ui(page) on an authenticated Playwright page with the three sample credits. This saves the cancellations. The UI test uses the sample reference numbers above.
+3. Run the checks below in a fresh Odoo shell. The reissue and out-of-order tests use savepoints and leave the cancelled records intact.
+
+~~~python
+exec(open("verify_void.py", encoding="utf-8").read())
+check_void_records(env)
+check_out_of_order(env)
+~~~

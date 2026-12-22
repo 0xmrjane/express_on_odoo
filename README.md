@@ -93,11 +93,19 @@ Choose **เลือกจำนวนคืน + ใบลดหนี้** on
 
 > เปิดใบที่จ่ายหรือรับสินค้าแล้ว เลือก **เลือกจำนวนคืน + ใบลดหนี้** ใส่จำนวนที่ต้องการคืน เว้นบรรทัดอื่นไว้ที่ 0 ระบุเหตุผลแล้วตรวจยอดก่อนยืนยัน ดูใบลดหนี้ได้จากเมนู **ใบลดหนี้** หรือจากใบต้นทาง ซึ่งแสดงยอดลดหนี้สะสมและยอดหลังลดหนี้
 
-The original draft keeps its face value. After the first credit, use the same action for remaining quantities. The older full-return and cancellation buttons are disabled on that document.
+The original draft keeps its face value. While any credit remains active, use the same action for remaining quantities. The older full-return and cancellation buttons are disabled on that document.
 
-> ยอดหน้าใบเดิมไม่เปลี่ยน เมื่อมีใบลดหนี้แล้วให้คืนส่วนที่เหลือผ่านปุ่มเดิม ระบบปิดการย้อนทั้งใบและการยกเลิกเพื่อป้องกันคืนซ้ำ
+> ยอดหน้าใบเดิมไม่เปลี่ยน ระหว่างที่ยังมีใบลดหนี้ที่ใช้งานอยู่ ให้คืนส่วนที่เหลือผ่านปุ่มเดิม ระบบปิดการย้อนทั้งใบและการยกเลิกเพื่อป้องกันคืนซ้ำ
 
 [Phase 10 examples and checks / ตัวอย่างและวิธีตรวจยอด](docs/lab.md#credits)
+
+## Cancel a draft credit / ยกเลิกใบลดหนี้
+
+Open **ใบลดหนี้**, select a Desktop credit and choose **ยกเลิกใบลดหนี้**. Review the warehouse, quantities and amount, then enter the reason. The original invoice stays in draft. The cancellation history keeps the original return and the new counter-transfer.
+
+> ใบลดหนี้ฝั่งขายจะจ่ายสินค้าออกจากคลังที่เคยรับคืน ส่วนฝั่งซื้อจะรับสินค้ากลับเข้าคลังเดิม เมื่อยืนยันแล้ว ยอดที่หักไว้จะกลับเข้าใบต้นทางและคืนสิทธิ์การคืนสินค้าเฉพาะจำนวนในใบที่ยกเลิก ดูเหตุผลและเลขใบย้อนสต็อกได้ใน **รายการยกเลิก**
+
+[Phase 11 checks / ตรวจยอดหลังยกเลิกใบลดหนี้](docs/lab.md#void-credit)
 
 ## Testing / ผลทดสอบ
 
@@ -119,6 +127,8 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Returns / คืนสินค้า | ยอดตรง 50 คู่สินค้า–คลัง · ไม่มีรายการบัญชีที่ผ่านรายการ | [verify_returns.py](verify_returns.py) |
 
 | Partial returns / คืนบางส่วน | ใบลดหนี้ร่าง 3 ใบ · ตรวจยอดรายบรรทัดและคงเหลือ 50 คู่ | [verify_credits.py](verify_credits.py) |
+
+| Credit cancellation / ยกเลิกใบลดหนี้ | ย้อน 3 ใบ · ตรวจ 50 คู่สินค้าและคลัง · ทดสอบออกใหม่สลับลำดับ | [verify_void.py](verify_void.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 
