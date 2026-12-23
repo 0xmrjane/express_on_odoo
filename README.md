@@ -214,6 +214,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [วิธีทำงาน ตัวอย่าง และผลทดสอบ](docs/bank-amounts.md)
 
+## Bank fees and interest · ค่าธรรมเนียมและดอกเบี้ย
+
+เลือก Statement และรายการบัญชีใน **กระทบยอดธนาคาร** ระบุประเภทส่วนต่างแล้วส่งผู้อนุมัติ ระบบลงบัญชีส่วนต่าง ปิดบัญชีพัก และบันทึกเลขเอกสารใน Audit Log เมื่ออนุมัติ
+
+[วิธีใช้ ผังบัญชีทดลอง และผลทดสอบ](docs/bank-adjustments.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

@@ -165,14 +165,32 @@
       <button class="primary" t-att-disabled="!g.valid or state.busy" t-on-click="sendGroup">ส่งจับคู่กลุ่ม</button>
       <button t-on-click="() => this.tab.selected=[]">ล้างที่เลือก</button>
      </div>
+     <section class="bank-charges" t-if="g.adjustable">
+      <strong>ค่าธรรมเนียมและดอกเบี้ย</strong>
+      <span t-if="!g.books">ลงทั้งยอดจาก Statement โดยไม่มีรายการบัญชีตั้งต้น</span>
+      <div class="tools">
+       <span>เติมยอดส่วนต่าง</span>
+       <button t-if="g.difference lt 0" t-on-click="() => this.fillCharge('fee')">ค่าธรรมเนียม</button>
+       <button t-if="g.difference lt 0" t-on-click="() => this.fillCharge('paid')">ดอกเบี้ยจ่าย</button>
+       <button t-if="g.difference gt 0" t-on-click="() => this.fillCharge('earned')">ดอกเบี้ยรับ</button>
+      </div>
+      <form class="tools" t-on-submit.prevent="sendAdjustment">
+       <label>ค่าธรรมเนียม · 620000<input name="fee" type="number" min="0" step="0.01" t-model="tab.charges.fee"/></label>
+       <label>ดอกเบี้ยรับ · 451000<input name="earned" type="number" min="0" step="0.01" t-model="tab.charges.earned"/></label>
+       <label>ดอกเบี้ยจ่าย · 621000<input name="paid" type="number" min="0" step="0.01" t-model="tab.charges.paid"/></label>
+       <span>คงต่าง <b t-esc="money(g.remainder/100)"/></span>
+       <button class="primary" t-att-disabled="!g.ready or state.busy">ส่งตรวจส่วนต่าง</button>
+      </form>
+     </section>
+     <p t-if="state.data.bankDifferences and g.bank gt 1 and g.difference !== 0">กรณีมีส่วนต่าง ให้เลือก Statement ครั้งละหนึ่งแถว</p>
     </div>
     <table><thead><tr><th>วันที่</th><th>ธนาคาร</th><th>อ้างอิง</th><th>ยอด</th><th>สถานะ</th><th>คู่บัญชี</th></tr></thead>
      <tbody>
       <tr t-foreach="tab.preview" t-as="i" t-key="i.ref"><td t-esc="i.day"/><td t-esc="tab.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td>ตัวอย่าง</td><td/></tr>
       <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/><td>
-       <span t-if="i.matched" t-esc="i.peer"/>
+       <span t-if="i.matched" t-esc="i.peer"/> <b t-if="i.adjustment" t-esc="i.adjustment"/>
        <t t-if="state.data.bankGroups and maker">
-        <button t-if="state.data.bankAmounts" t-att-disabled="state.busy" t-on-click="() => this.editAmount(i)" t-esc="i.matched?'ย้อนตามจำนวนเงิน':'แบ่งยอด'"/>
+        <button t-if="state.data.bankAmounts and !i.adjustment" t-att-disabled="state.busy" t-on-click="() => this.editAmount(i)" t-esc="i.matched?'ย้อนตามจำนวนเงิน':'แบ่งยอด'"/>
         <button t-if="i.parts" t-att-disabled="state.busy" t-on-click="() => this.openPartial(i)">ย้อนบางส่วน</button>
         <button t-if="i.matched" t-att-disabled="state.busy" t-on-click="() => this.sendUndo(i)">ย้อนกระทบยอด</button>
         <label t-else=""><input type="checkbox" t-att-checked="tab.selected.includes(i.id)" t-on-change="() => this.toggleBank(i.id)"/> <t t-esc="i.imported?'Statement':'บัญชี'"/></label>

@@ -3,7 +3,7 @@ from odoo.exceptions import UserError
 
 from .treasury import cents
 
-LAB = "express_bridge_lab_p24"
+LAB = ("express_bridge_lab_p24", "express_bridge_lab_p25")
 
 
 class BankSlice(models.Model):
@@ -21,7 +21,7 @@ class AmountWorkflow(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _bank_offsets(self, statements):
-        if self.env.cr.dbname != LAB or not statements:
+        if self.env.cr.dbname not in LAB or not statements:
             return self.env["account.bank.statement.line"]
         return self.env["express.bank.slice"].search([
             ("original_id", "in", statements.ids)]).offset_id
@@ -60,7 +60,7 @@ class AmountWorkflow(models.AbstractModel):
         return child, link
 
     def _amount_request(self, action, target, values, execute=False):
-        if self.env.cr.dbname != LAB:
+        if self.env.cr.dbname not in LAB:
             raise UserError("Unsupported database")
         n = cents(values.get("amount"))
         if n <= 0:

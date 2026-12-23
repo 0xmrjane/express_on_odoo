@@ -281,10 +281,30 @@ class Desktop extends Component {
             (this.state.data.bankMany || Math.min(bank.length,books.length) === 1) &&
             difference === 0 && selected.every(i => i.bank === selected[0].bank &&
                 Math.sign(i.amount) === Math.sign(selected[0].amount));
-        return {bank:bank.length, books:books.length, incoming:total(bank), ledger:total(books),
+        const adjustable = this.state.data.bankDifferences && bank.length === 1 &&
+            selected.length <= 201 && difference !== 0 && selected.every(i =>
+                i.bank === bank[0].bank && Math.sign(i.amount) === Math.sign(bank[0].amount));
+        const fields = this.tab.charges;
+        const amount = key => Math.round(Number(fields[key]) * 100);
+        const remainder = difference - amount("earned") + amount("fee") + amount("paid");
+        const ready = adjustable && remainder === 0 && Object.values(fields).every(v =>
+            v === "" || (/^[0-9]+([.][0-9]{1,2})?$/.test(String(v)) && Number(v) <= 20000000));
+        return {adjustable, ready, remainder, statement:bank[0]?.id,
+            bank:bank.length, books:books.length, incoming:total(bank), ledger:total(books),
             difference, valid, ids:selected.map(i => i.id)};
     }
+    fillCharge(key) {
+        const fields = {fee:"", earned:"", paid:""};
+        fields[key] = (Math.abs(this.reconciliation.difference) / 100).toFixed(2);
+        this.tab.charges = fields;
+    }
+    sendAdjustment() {
+        const g = this.reconciliation;
+        if (g.ready) return this.review("adjustment", "bank:" + g.statement,
+            {ids:g.ids, ...this.tab.charges});
+    }
     toggleBank(id) {
+        this.tab.charges = {fee:"", earned:"", paid:""};
         const t = this.tab;
         t.selected = t.selected.includes(id) ? t.selected.filter(n => n !== id) : [...t.selected,id];
     }
@@ -347,8 +367,8 @@ class Desktop extends Component {
         const entries = this.rows.filter(i => row.ids.includes(i.id));
         const list = entries.map(i => i.day + " " + i.ref + " " + this.money(i.amount)).join("\n");
         if (window.confirm("ย้อนทั้งกลุ่มในวันเดิมและเปิดบัญชีพักอีกครั้ง?\n" + row.bank +
-                "\n" + list + "\nบัญชี: " + row.peer)) {
-            return this.review("unmatch", row.undoKey, {ids:row.ids});
+                "\n" + list + "\nบัญชี: " + row.peer + (row.adjustment ? "\nย้อนส่วนต่างด้วย " + row.adjustment : ""))) {
+            return this.review(row.adjustment ? "undo_adjustment" : "unmatch", row.undoKey, {ids:row.ids});
         }
     }
     inspectBank(row) {
@@ -400,7 +420,7 @@ class Desktop extends Component {
     reviewLabel(action) {
         return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
-                split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+                adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
                 rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
     }
@@ -593,7 +613,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

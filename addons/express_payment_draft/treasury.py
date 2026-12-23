@@ -13,10 +13,11 @@ from odoo.exceptions import AccessError, UserError
 from .thai_bank import csv_grid, normalize
 
 P21 = "express_bridge_lab_p21"
+P25 = "express_bridge_lab_p25"
 P24 = "express_bridge_lab_p24"
 P23 = "express_bridge_lab_p23"
 P22 = "express_bridge_lab_p22"
-LAB = ("express_bridge_lab_p20", P21, P22, P23, P24)
+LAB = ("express_bridge_lab_p20", P21, P22, P23, P24, P25)
 BANKS = ("BNK1", "BNK2")
 LIQUID = BANKS + ("CSH1", "PETTY")
 ACTIONS = ("fund", "expense", "return_cash", "receive", "pay", "transfer", "statement")
@@ -105,15 +106,22 @@ class Treasury(models.AbstractModel):
             return data
         svc = self._service()
         journals = [svc._journal(code) for code in LIQUID]
-        data["bankReview"] = self.env.cr.dbname in (P21, P22, P23, P24)
+        data["bankReview"] = self.env.cr.dbname in (P21, P22, P23, P24, P25)
         data["cashbook"] = [dict(code=j.code, name=j.name,
                                  balance=svc._balance(j.default_account_id) / 100) for j in journals]
         data["bankItems"] = [dict(id=i.id, bank=i.journal_id.code, ref=i.reference, day=i.day,
                                   amount=i.cents / 100, imported=i.imported, matched=bool(i.statement_id))
                              for i in svc._cash_items() if i.imported or not i.statement_id]
-        data["bankGroups"] = self.env.cr.dbname in (P22, P23, P24)
-        data["bankMany"] = self.env.cr.dbname in (P23, P24)
-        data["bankAmounts"] = self.env.cr.dbname == P24
+        data["bankGroups"] = self.env.cr.dbname in (P22, P23, P24, P25)
+        data["bankMany"] = self.env.cr.dbname in (P23, P24, P25)
+        data["bankAmounts"] = self.env.cr.dbname in (P24, P25)
+        data["bankDifferences"] = self.env.cr.dbname == P25
+        adjustments = {}
+        if data["bankDifferences"]:
+            for adj in svc._adjustments():
+                lines = adj.clearing_id.move_id.line_ids - adj.clearing_id
+                adjustments[adj.group_id.originals.id] = [
+                    (line.name, -round(line.balance * 100), False) for line in lines]
         items = svc._cash_items()
         groups = svc._groups() if data["bankGroups"] else []
         reversed_moves = set()
@@ -132,6 +140,8 @@ class Treasury(models.AbstractModel):
                 st = items.browse(row["id"]).statement_id
                 peers = members.get(st.id) or items.filtered(lambda i: i.statement_id == st)
                 row["peer"] = " + ".join(f"{i.day} · {i.reference}" for i in peers if not i.imported)
+                if st.id in adjustments:
+                    row["adjustment"] = " · ".join(f"{label} {n/100:,.2f}" for label, n, _ in adjustments[st.id])
                 if data["bankMany"] and sum(1 for i in peers if i.imported) > 1 and len(peers.line_id) > 1:
                     row["parts"] = [dict(id=i.id, ref=i.reference, day=i.day, cents=i.cents,
                                          imported=i.imported) for i in peers]
@@ -152,6 +162,12 @@ class Treasury(models.AbstractModel):
                 peers = members.get(i.statement_id.id)
                 if peers:
                     books = peers.filtered("line_id")
+                    if i.statement_id.id in adjustments:
+                        allocations[i.statement_id.move_id.id] = [
+                            (b.reference, b.cents, b.reference.split("#")[0] in transfers) for b in books
+                        ] + [(f"{i.reference} · {label}", n, False)
+                             for label, n, _ in adjustments[i.statement_id.id]]
+                        continue
                     if len(books) > 1 and len(peers.statement_id) > 1:
                         # Use actual partial reconciliation amounts on each bank date.
                         counter = i.statement_id.move_id.line_ids.filtered(
@@ -212,7 +228,7 @@ class Treasury(models.AbstractModel):
             raise UserError("Check bank and row count")
         seen = set()
         existing = {i.reference for i in self._cash_items() if i.imported and i.journal_id.code == bank}
-        if self.env.cr.dbname in (P21, P22, P23, P24):
+        if self.env.cr.dbname in (P21, P22, P23, P24, P25):
             history = self.env["express.approval"].search([
                 ("company_id", "=", self.env.company.id), ("state", "=", "approved"),
                 ("action", "=", "statement")])
@@ -235,7 +251,7 @@ class Treasury(models.AbstractModel):
         return doc
 
     def _review_bank(self, action, target, v, execute=False):
-        if self.env.cr.dbname not in (P21, P22, P23, P24):
+        if self.env.cr.dbname not in (P21, P22, P23, P24, P25):
             raise AccessError("Phase 21 only")
         items = self._cash_items().filtered(lambda i: not i.statement_id)
         item = items.filtered(lambda i: i.imported and target == f"bank:{i.id}")
@@ -266,6 +282,8 @@ class Treasury(models.AbstractModel):
         return f"{old} → {day} · {ref} · {amount / 100:,.2f}"
 
     def _describe(self, action, target, values):
+        if action in ("adjustment", "undo_adjustment"):
+            return self._difference_request(action, target, values)
         if action in ("split_open", "undo_amount"):
             return self._amount_request(action, target, values)
         if action in ("group", "unmatch", "partial_undo"):
@@ -335,6 +353,8 @@ class Treasury(models.AbstractModel):
 
     def _execute_request(self, req):
         op, v = req.action, req.payload
+        if op in ("adjustment", "undo_adjustment"):
+            return self._difference_request(op, req.target, v, execute=True)
         if op in ("split_open", "undo_amount"):
             return self._amount_request(op, req.target, v, execute=True)
         if op in ("group", "unmatch", "partial_undo"):

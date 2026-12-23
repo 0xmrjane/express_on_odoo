@@ -8,3 +8,4 @@ from . import treasury
 
 from . import bank_groups
 from . import bank_amounts
+from . import bank_adjustments

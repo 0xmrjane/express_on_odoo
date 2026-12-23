@@ -23,7 +23,7 @@ class BankWorkflow(models.AbstractModel):
         return self.env["express.bank.group"].search([("company_id", "=", self.env.company.id)])
 
     def _bank_group(self, action, target, values, execute=False):
-        advanced = self.env.cr.dbname in (P23, "express_bridge_lab_p24")
+        advanced = self.env.cr.dbname in (P23, "express_bridge_lab_p24", "express_bridge_lab_p25")
         partial = action == "partial_undo"
         if not advanced and (self.env.cr.dbname != P22 or partial):
             raise UserError("Unsupported bank operation")

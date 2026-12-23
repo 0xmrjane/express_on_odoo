@@ -138,3 +138,10 @@
         &:has(input:checked) { background: #fff1cc; }
     }
 }
+
+.treasury .bank-charges {
+    border-top: 1px solid #bdd2e2;
+    padding-top: 10px;
+    .tools { flex-wrap: wrap; }
+    input { width: 112px; }
+}
