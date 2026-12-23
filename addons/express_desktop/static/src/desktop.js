@@ -255,6 +255,34 @@ class Desktop extends Component {
         }
         return {rows,opening,incoming,outgoing,transfers,closing:opening+incoming-outgoing+transfers};
     }
+    bankProfile(source) {
+        const profile = {year:source === "KBANK" ? "20" : "",day:"",ref:"",amount:"",out:"",in:""};
+        if (source !== "Auto") {
+            try {
+                Object.assign(profile, JSON.parse(localStorage.getItem("express.bank.columns." + source)));
+            } catch { /* Storage may be disabled. */ }
+        }
+        return profile;
+    }
+    changeSource(ev) {
+        const t = this.tab;
+        t.preview = [];
+        t.error = "";
+        t.source = ev.target.value;
+        t.profile = this.bankProfile(t.source);
+    }
+    inspectBank(row) {
+        const candidates = this.state.data.bankItems.filter(i =>
+            !i.imported && !i.matched && i.bank === row.bank && i.amount === row.amount);
+        const gap = i => Math.abs(Date.parse(i.day) - Date.parse(row.day));
+        candidates.sort((a,b) => Number(b.ref === row.ref) - Number(a.ref === row.ref) || gap(a) - gap(b));
+        this.tab.inspect = {...row, candidates, choice:"", original:{...row}};
+    }
+    resolveBank(action) {
+        const r = this.tab.inspect;
+        return this.review(action, "bank:" + r.id, action === "pair"
+            ? {peer:Number(r.choice)} : {day:r.day,ref:r.ref,amount:r.amount});
+    }
     async previewBank(ev) {
         const t = this.tab, file = ev.target.files[0];
         t.preview = [];
@@ -267,15 +295,22 @@ class Desktop extends Component {
             const bytes = new Uint8Array(await file.arrayBuffer());
             let raw = "";
             for (let i=0; i<bytes.length; i+=8192) raw += String.fromCharCode(...bytes.subarray(i,i+8192));
-            const rows = await this.orm.call("express.bridge","desktop_bank_preview",[bank,file.name,btoa(raw)]);
-            if (bank === t.bank) t.preview = rows;
+            const rows = await this.orm.call("express.bridge","desktop_bank_preview",[bank,file.name,btoa(raw),{...t.profile}]);
+            if (bank === t.bank) {
+                t.preview = rows;
+                if (t.source !== "Auto") {
+                    try {
+                        localStorage.setItem("express.bank.columns." + t.source, JSON.stringify(t.profile));
+                    } catch { /* Preview still works without storage. */ }
+                }
+            }
         } catch(e) { t.error = e.data?.message || e.message; }
         finally { this.state.busy = false; ev.target.value = ""; }
     }
     submitCash() {
         const t = this.tab;
         if (t.kind === "bankItems") {
-            return this.review("statement",t.bank+"/"+t.preview[0].ref,{bank:t.bank,rows:t.preview});
+            return this.review("statement",t.bank+"/"+t.preview[0].ref,{bank:t.bank,rows:t.preview,source:t.source});
         }
         return this.review(t.op,t.ref.trim(),{bank:t.bank,other:t.bank==="BNK1"?"BNK2":"BNK1",
             day:t.day,bill:t.bill,amount:t.amount});
@@ -285,7 +320,7 @@ class Desktop extends Component {
     reviewLabel(action) {
         return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
-                statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+                pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
                 rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
     }
@@ -298,7 +333,7 @@ class Desktop extends Component {
             const decision = ["approved","rejected"].includes(action);
             await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
                 decision ? [target, action === "approved", reason] : [action,target,values,reason]);
-            if (this.tab.kind === "bankItems") this.tab.preview = [];
+            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; }
             if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
             this.state.posting = null;
             await this.reload();
@@ -478,7 +513,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

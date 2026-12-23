@@ -190,6 +190,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [Statement format and lab results / รูปแบบไฟล์และผลทดสอบ](docs/phase20.md)
 
+## Phase 21 · Thai bank statements / ตรวจคู่และแก้ไขรายการ
+
+เลือกธนาคารและตั้งชื่อคอลัมน์ตามไฟล์ CSV/XLSX ใน **กระทบยอดธนาคาร** ตรวจคู่ที่ยอดตรงแต่วันหรือเลขอ้างอิงต่างกัน และส่งแก้ไขรายการค้างผ่านผู้อนุมัติ
+
+[รูปแบบไฟล์ วิธีตรวจคู่ ข้อจำกัด และผลทดสอบ](docs/phase21.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

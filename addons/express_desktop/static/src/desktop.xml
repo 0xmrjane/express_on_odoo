@@ -72,16 +72,53 @@
    </article>
    <article t-elif="tab.kind==='bankItems'" class="financial treasury">
     <div t-if="maker" class="tools">
-     <select t-model="tab.bank" t-on-change="() => {this.tab.preview=[]; this.tab.error='';}"><option>BNK1</option><option>BNK2</option></select>
+     <select t-model="tab.bank" t-on-change="() => {this.tab.preview=[]; this.tab.inspect=null; this.tab.error='';}"><option>BNK1</option><option>BNK2</option></select>
+     <select t-if="state.data.bankReview" name="source" t-att-disabled="state.busy" t-on-change="changeSource">
+      <option t-foreach="['Auto','SCB','KBANK','BBL','KTB','BAY','TTB','GSB','BAAC','CIMBT','UOB','KKP','Other']" t-as="src" t-key="src" t-att-value="src" t-att-selected="src===tab.source" t-esc="src"/>
+     </select>
      <input type="file" accept=".xlsx,.csv" t-att-disabled="state.busy" t-on-change="previewBank"/>
      <button class="primary" t-att-disabled="!tab.preview.length or state.busy" t-on-click="submitCash">ส่งตรวจ Statement</button>
     </div>
-    <p class="notice">Excel หรือ CSV UTF-8 · date,reference,amount · วันที่ YYYY-MM-DD · เงินออกติดลบ · จับคู่เมื่อธนาคาร วันที่ เลขอ้างอิงและยอดตรงกัน</p>
+    <details t-if="state.data.bankReview">
+     <summary>ตั้งค่าหัวตาราง · <t t-esc="tab.source"/> · เว้นว่างเพื่อตรวจอัตโนมัติ</summary>
+     <fieldset class="tools" t-att-disabled="state.busy" t-on-input="() => this.tab.preview=[]" t-on-change="() => this.tab.preview=[]">
+      <label>ปีสองหลัก<select name="year" t-model="tab.profile.year"><option value="">ไม่รับ</option><option value="20">ค.ศ. 20xx</option><option value="25">พ.ศ. 25xx</option></select></label>
+      <label>วันที่<input t-model="tab.profile.day" size="12"/></label>
+      <label>อ้างอิง<input t-model="tab.profile.ref" size="12"/></label>
+      <label>ยอดสุทธิ<input t-model="tab.profile.amount" size="12"/></label>
+      <label>ถอน<input t-model="tab.profile.out" size="12"/></label>
+      <label>ฝาก<input t-model="tab.profile.in" size="12"/></label>
+     </fieldset>
+     <small>ระบุชื่อคอลัมน์ตามไฟล์ เลือกยอดสุทธิหรือคู่ถอนและฝาก ระบบจำค่าตามธนาคารบนเบราว์เซอร์นี้เมื่ออ่านไฟล์สำเร็จ ยกเว้น Auto</small>
+    </details>
+    <p class="notice">XLSX / CSV ไทยและอังกฤษ · วันที่ + อ้างอิง (ถ้ามี) + ยอดสุทธิ หรือ ถอน/ฝาก · ตรวจบัญชีก่อนส่ง · จับคู่อัตโนมัติเมื่อข้อมูลตรงครบ</p>
+    <section class="bank-review" t-if="tab.inspect">
+     <t t-set="r" t-value="tab.inspect"/>
+     <strong>ตรวจรายการ · <t t-esc="r.bank"/> · <t t-esc="r.original.day"/> · <t t-esc="r.original.ref"/> · <t t-esc="money(r.original.amount)"/> บาท</strong>
+     <button t-on-click="() => this.tab.inspect=null">ปิด</button>
+     <div class="tools" t-if="r.candidates.length">
+      <label>ยอดตรงกัน <select name="peer" t-model="r.choice">
+       <option value="">เลือกคู่จากบัญชี</option>
+       <option t-foreach="r.candidates" t-as="c" t-key="c.id" t-att-value="c.id"><t t-esc="c.day"/> · <t t-esc="c.ref"/> · <t t-esc="money(c.amount)"/></option>
+      </select></label>
+      <button class="primary" t-att-disabled="!r.choice or state.busy or r.ref!==r.original.ref or r.day!==r.original.day or r.amount!==r.original.amount" t-on-click="() => this.resolveBank('pair')">ส่งยืนยันคู่</button>
+     </div>
+     <p t-else="">ไม่พบยอดตรงกันในบัญชีนี้</p>
+     <form class="tools" t-on-submit.prevent="() => this.resolveBank('correct')">
+      <label>วันที่<input type="date" t-model="r.day" required="required"/></label>
+      <label>อ้างอิง<input t-model="r.ref" required="required" maxlength="100"/></label>
+      <label>ยอดสุทธิ<input type="number" step="0.01" t-model="r.amount" required="required"/></label>
+      <button t-att-disabled="state.busy">ส่งแก้ไข</button>
+     </form>
+    </section>
     <p class="neg" t-if="tab.error" t-esc="tab.error"/>
-    <table><thead><tr><th>วันที่</th><th>ธนาคาร</th><th>อ้างอิง</th><th>ยอด</th><th>สถานะ</th></tr></thead>
+    <table><thead><tr><th>วันที่</th><th>ธนาคาร</th><th>อ้างอิง</th><th>ยอด</th><th>สถานะ</th><th>คู่บัญชี</th></tr></thead>
      <tbody>
-      <tr t-foreach="tab.preview" t-as="i" t-key="i.ref"><td t-esc="i.day"/><td t-esc="tab.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td>ตัวอย่าง</td></tr>
-      <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/></tr>
+      <tr t-foreach="tab.preview" t-as="i" t-key="i.ref"><td t-esc="i.day"/><td t-esc="tab.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td>ตัวอย่าง</td><td/></tr>
+      <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/><td>
+       <span t-if="i.matched" t-esc="i.peer"/>
+       <button t-if="state.data.bankReview and maker and i.imported and !i.matched" t-on-click="() => this.inspectBank(i)">ตรวจสอบ / แก้ไข</button>
+      </td></tr>
      </tbody>
     </table>
    </article>

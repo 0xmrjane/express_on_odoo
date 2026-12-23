@@ -1,9 +1,8 @@
 import base64
-import csv
 import io
 import re
 import zipfile
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import openpyxl
@@ -11,7 +10,10 @@ from odoo import api, fields, models, Command
 from odoo.exceptions import AccessError, UserError
 
 
-LAB = "express_bridge_lab_p20"
+from .thai_bank import csv_grid, normalize
+
+P21 = "express_bridge_lab_p21"
+LAB = ("express_bridge_lab_p20", P21)
 BANKS = ("BNK1", "BNK2")
 LIQUID = BANKS + ("CSH1", "PETTY")
 ACTIONS = ("fund", "expense", "return_cash", "receive", "pay", "transfer", "statement")
@@ -42,34 +44,32 @@ def cents(value):
     raise UserError("ตรวจยอด THB ไม่เกิน 20 ล้านบาทและทศนิยมสองตำแหน่ง")
 
 
-def parse_file(filename, encoded):
+def parse_file(filename, encoded, profile=None):
     if len(encoded) > 1400000:
         raise UserError("ไฟล์เกิน 1 MB")
     try:
         raw = base64.b64decode(encoded, validate=True)
+        if len(raw) > 1000000:
+            raise UserError("ไฟล์เกิน 1 MB")
         if filename.lower().endswith(".xlsx"):
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
                 if sum(z.file_size for z in archive.infolist()) > 8000000:
                     raise UserError("Workbook too large")
             book = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, keep_links=False)
             source = book.active
-            if (source.max_row or 0) > 201 or (source.max_column or 0) > 3:
-                raise UserError("Use three columns and up to 200 rows")
-            rows = list(source.iter_rows(values_only=True, max_col=3, max_row=202))
-            book.close()
+            try:
+                if (source.max_row or 0) > 250 or (source.max_column or 0) > 64:
+                    raise UserError("Workbook exceeds 250 rows or 64 columns")
+                rows = list(source.iter_rows(values_only=True, max_col=64, max_row=251))
+                if len(rows) > 250:
+                    raise UserError("เกิน 250 บรรทัด")
+            finally:
+                book.close()
         elif filename.lower().endswith(".csv"):
-            rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
+            rows = csv_grid(raw, profile)
         else:
             raise ValueError()
-        rows = [r for r in rows if any(x is not None and x != "" for x in r)]
-        if not 2 <= len(rows) <= 201 or list(rows[0]) != ["date", "reference", "amount"]:
-            raise ValueError()
-        result = []
-        for day, ref, amount in rows[1:]:
-            if isinstance(day, datetime):
-                day = day.date()
-            result.append(dict(day=str(day), ref=str(ref or "").strip(), amount=cents(amount) / 100))
-        return result
+        return normalize(rows, cents, profile)
     except UserError:
         raise
     except Exception as exc:
@@ -98,15 +98,21 @@ class Treasury(models.AbstractModel):
     @api.model
     def desktop_data(self):
         data = super().desktop_data()
-        if self.env.cr.dbname != LAB:
+        if self.env.cr.dbname not in LAB:
             return data
         svc = self._service()
         journals = [svc._journal(code) for code in LIQUID]
+        data["bankReview"] = self.env.cr.dbname == P21
         data["cashbook"] = [dict(code=j.code, name=j.name,
                                  balance=svc._balance(j.default_account_id) / 100) for j in journals]
         data["bankItems"] = [dict(id=i.id, bank=i.journal_id.code, ref=i.reference, day=i.day,
                                   amount=i.cents / 100, imported=i.imported, matched=bool(i.statement_id))
                              for i in svc._cash_items() if i.imported or not i.statement_id]
+        linked = {i.statement_id.id: i for i in svc._cash_items() if not i.imported and i.statement_id}
+        for row in data["bankItems"]:
+            if row["matched"]:
+                peer = linked[svc.env["express.cash.item"].browse(row["id"]).statement_id.id]
+                row["peer"] = f"{peer.day} · {peer.reference}"
         accounts = [j.default_account_id.id for j in journals]
         lines = svc.env["account.move.line"].search([
             ("parent_state", "=", "posted"), ("company_id", "=", svc.env.company.id),
@@ -115,7 +121,7 @@ class Treasury(models.AbstractModel):
             ("company_id", "=", svc.env.company.id), ("state", "=", "approved"),
             ("action", "=", "transfer")]).mapped("target")
         internal = {i.statement_id.move_id.id for i in svc._cash_items()
-                    if i.reference in transfers and i.statement_id}
+                    if not i.imported and i.reference in transfers and i.statement_id}
         data["flows"] = [dict(id=l.id, day=l.date, ref=l.move_id.ref or l.name,
                               bank=next(j.code for j in journals if j.default_account_id == l.account_id),
                               internal=l.move_id.id in internal or
@@ -124,10 +130,10 @@ class Treasury(models.AbstractModel):
         return data
 
     @api.model
-    def desktop_bank_preview(self, bank, filename, encoded):
-        if self.env.cr.dbname != LAB or "maker" not in self._roles():
+    def desktop_bank_preview(self, bank, filename, encoded, profile=None):
+        if self.env.cr.dbname not in LAB or "maker" not in self._roles():
             raise AccessError("Cash lab requester required")
-        rows = parse_file(filename, encoded)
+        rows = parse_file(filename, encoded, profile)
         self._service()._batch(bank, rows)
         return rows
 
@@ -146,10 +152,16 @@ class Treasury(models.AbstractModel):
             raise UserError("Check bank and row count")
         seen = set()
         existing = {i.reference for i in self._cash_items() if i.imported and i.journal_id.code == bank}
+        if self.env.cr.dbname == P21:
+            history = self.env["express.approval"].search([
+                ("company_id", "=", self.env.company.id), ("state", "=", "approved"),
+                ("action", "=", "statement")])
+            existing.update(r["ref"] for req in history if req.payload["bank"] == bank
+                            for r in req.payload["rows"])
         for row in rows:
             self._cash_date(row["day"])
             ref = row["ref"]
-            if not re.fullmatch(r"[A-Za-z0-9._/-]{1,60}", ref) or ref in existing or ref in seen:
+            if not re.fullmatch(r"[A-Za-z0-9ก-๙ ._/-]{1,100}", ref) or not ref.strip() or ref in existing or ref in seen:
                 raise UserError("ซ้ำหรือเลขอ้างอิงไม่ถูกต้อง " + ref)
             seen.add(ref)
             cents(row["amount"])
@@ -162,15 +174,51 @@ class Treasury(models.AbstractModel):
             raise UserError("Select an open bill")
         return doc
 
+    def _review_bank(self, action, target, v, execute=False):
+        if self.env.cr.dbname != P21:
+            raise AccessError("Phase 21 only")
+        items = self._cash_items().filtered(lambda i: not i.statement_id)
+        item = items.filtered(lambda i: i.imported and target == f"bank:{i.id}")
+        if len(item) != 1:
+            raise UserError("รายการนี้ถูกกระทบยอดแล้วหรือไม่พบรายการ")
+        self._cash_date(str(item.day))
+        bank = item.journal_id.code
+        old = f"{bank} · {item.day} · {item.reference} · {item.cents / 100:,.2f}"
+        if action == "pair":
+            peer = items.filtered(lambda i: not i.imported and i.id == v.get("peer")
+                                  and i.journal_id == item.journal_id and i.cents == item.cents)
+            if len(peer) != 1:
+                raise UserError("ตรวจบัญชี ยอดเงิน และสถานะอีกครั้ง")
+            self._cash_date(str(peer.day))
+            if execute:
+                self._settle(item, item | peer)
+            return f"{old} ↔ {peer.day} · {peer.reference} · {peer.cents / 100:,.2f}"
+        ref = v["ref"].strip()
+        day = self._cash_date(v["day"])
+        amount = cents(v["amount"])
+        if ref != item.reference:
+            self._batch(bank, [dict(day=v["day"], ref=ref, amount=v["amount"])])
+        if (day, ref, amount) == (item.day, item.reference, item.cents):
+            raise UserError("ยังไม่ได้แก้ไขข้อมูล")
+        if execute:
+            item.write(dict(reference=ref, day=day, cents=amount))
+            self._match_item(item)
+        return f"{old} → {day} · {ref} · {amount / 100:,.2f}"
+
     def _describe(self, action, target, values):
-        if action not in ACTIONS or self.env.cr.dbname != LAB:
+        if action in ("pair", "correct"):
+            return self._review_bank(action, target, values)
+        if action not in ACTIONS or self.env.cr.dbname not in LAB:
             return super()._describe(action, target, values)
         bank = values.get("bank")
         if action == "statement":
+            source = values.get("source", "Auto")
+            if source not in ("Auto", "SCB", "KBANK", "BBL", "KTB", "BAY", "TTB", "GSB", "BAAC", "CIMBT", "UOB", "KKP", "Other"):
+                raise UserError("Unknown statement source")
             rows = values["rows"]
             self._batch(bank, rows)
             total = sum(cents(r["amount"]) for r in rows)
-            return f"{bank} · {len(rows)} rows · {total / 100:,.2f} THB"
+            return ("" if source == "Auto" else source + " · ") + f"{bank} · {len(rows)} rows · {total / 100:,.2f} THB"
         if not re.fullmatch(r"[A-Za-z0-9._/-]{1,60}", target):
             raise UserError("Use a unique reference")
         if self.env["account.move"].search_count([("company_id", "=", self.env.company.id),
@@ -205,6 +253,9 @@ class Treasury(models.AbstractModel):
             ("day", "=", item.day), ("cents", "=", item.cents), ("statement_id", "=", False)])
         if len(pair) != 2:
             return
+        self._settle(item, pair)
+
+    def _settle(self, item, pair):
         expected = pair.filtered("line_id").line_id
         if not expected or expected.reconciled or round(expected.amount_residual * 100) != item.cents:
             raise UserError("Invalid clearing balance")
@@ -220,7 +271,9 @@ class Treasury(models.AbstractModel):
 
     def _execute_request(self, req):
         op, v = req.action, req.payload
-        if op not in ACTIONS or self.env.cr.dbname != LAB:
+        if op in ("pair", "correct"):
+            return self._review_bank(op, req.target, v, execute=True)
+        if op not in ACTIONS or self.env.cr.dbname not in LAB:
             return super()._execute_request(req)
         items = self.env["express.cash.item"]
         if op == "statement":

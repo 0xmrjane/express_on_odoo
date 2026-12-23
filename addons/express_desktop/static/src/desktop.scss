@@ -110,3 +110,12 @@
     select {max-width:380px;}
     .facts b {font-size:21px; color:#09685f; font-variant-numeric:tabular-nums;}
 }
+
+.treasury .bank-review {
+    padding: 12px;
+    margin: 10px 0;
+    background: #edf7ff;
+    border-left: 4px solid #176597;
+    .tools { flex-wrap: wrap; margin: 8px 0; }
+    strong { margin-right: 16px; }
+}

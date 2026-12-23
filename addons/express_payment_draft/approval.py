@@ -4,7 +4,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
-LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20")
+LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21")
 
 
 class Approval(models.Model):
