@@ -147,6 +147,22 @@ Open **สมุดรายวัน** to trace posted entries. Select an accou
 
 [Phase 16 account mapping and checks / ผังบัญชีและวิธีตรวจรายงาน](docs/lab.md#tax-reports)
 
+## Phase 17 · Statements and exports / งบการเงินและส่งออก
+
+| Desktop / เมนู | Lab check / ยอดทดสอบ (THB) |
+| --- | ---: |
+| Profit and loss · งบกำไรขาดทุน | 2,400.00 |
+| Financial position · งบแสดงฐานะการเงิน | 35,732.10 |
+| Input VAT · ภาษีซื้อ | 2,282.00 |
+| Output VAT · ภาษีขาย | 2,450.00 |
+| Withholding certificate draft · ร่าง 50 ทวิ | 720.00 |
+
+Select dates, preview and download **PDF** or **Excel** from each report. Certificate details stay in the current tab until refresh. The two-copy PDF is a lab draft.
+
+> เลือกช่วงวันที่แล้วกด **แสดงรายงาน** หรือส่งออกได้ทันที สำหรับ **50 ทวิ** เลือกรายการที่บริษัทหักผู้รับเงิน กรอกข้อมูลเพิ่มเติมก่อนส่งออก ข้อมูลที่กรอกจะหายเมื่อรีเฟรชหรือเปลี่ยนรายการ
+
+[Phase 17 setup and checks / วิธีทดสอบและข้อจำกัด](docs/lab.md#statements)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -169,6 +185,7 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Voucher revisions / แก้ไขและคืนยอด | แก้ไขและยกเลิก 2 ใบ · 4 เหตุการณ์ · ตรวจยอดหลังโหลดใหม่ | [verify_revision.py](verify_revision.py) |
 | Journal posting / ลงบัญชี | 4 รายการ · กระทบยอดลูกหนี้และเจ้าหนี้แล้ว · ผลต่างเดบิตเครดิต 0.00 บาท | [verify_post.py](verify_post.py) |
 | Tax reports / รายงานภาษีและบัญชี | ตรวจ 10 รายการ 9 บัญชี · งบทดลองสมดุล | [verify_reports.py](verify_reports.py) |
+| Statements / งบและภาษี | 5 หน้ารายงาน · ตรวจไฟล์ PDF และ Excel รวม 10 ไฟล์ | [verify_statements.py](verify_statements.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

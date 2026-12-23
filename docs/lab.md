@@ -376,3 +376,23 @@ Verify posted lines, open balances and duplicate protection in Odoo shell.
 exec(open("verify_reports.py", encoding="utf-8").read())
 check_accounts(env)
 ~~~
+
+<a id="statements"></a>
+## Phase 17 · Financial statements and tax exports / งบการเงินและภาษี
+
+Clone the Phase 16 database and filestore to express_bridge_lab_p17. Upgrade express_desktop and express_payment_draft. Use port 8088 with cron off and the same administrator and accounting roles. PDF generation uses Windows Edge at C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe with a temporary browser profile. The server uses xlsxwriter and num2words. Run check_statements(page) from verify_statements.py in the authenticated lab with Playwright, openpyxl and pypdf. This checks five PDF and five XLSX downloads plus the January cutoff.
+
+| Check / รายการ | Posted figures / ตัวเลขจากฐานทดลอง (THB) |
+| --- | --- |
+| Profit / กำไร | 35,000.00 − 32,600.00 = 2,400.00 |
+| Assets / สินทรัพย์ | 33,332.10 liabilities + 2,400.00 equity = 35,732.10 |
+| Purchases / ซื้อ | 32,600.00 + 2,282.00 VAT = 34,882.00 |
+| Sales / ขาย | 35,000.00 + 2,450.00 VAT = 37,450.00 |
+
+Financial reports use posting dates. The balance sheet includes unclosed earnings through the chosen date. January profit is 3,604.00 before the December VAT corrections. VAT registers use invoice dates and signed invoice amounts for the single-rate THB sample. Do not add the adjustment journals a second time.
+
+> ใช้วันที่บัญชีสำหรับงบและวันที่เอกสารสำหรับรายงาน VAT เอกสารตัวอย่างใช้ภาษีอัตราเดียว เลขอ้างอิงนำเข้าและเลขประจำตัวผู้เสียภาษีต้องตรวจสอบก่อนใช้จริง
+
+Only the outgoing withholding liability of 720.00 appears in the draft certificate. The 330.00 receivable belongs to the other direction. The lab does not infer the income type, payment date, amount paid or tax IDs from a withholding entry. Missing fields remain marked. Input is temporary and the draft has no issuance register or digital signature.
+
+> ร่าง 50 ทวิแสดงข้อมูลตามรายการหักและพิมพ์ PDF สองฉบับ ใช้ตรวจข้อมูลในฐานทดลองเท่านั้น ตรวจรูปแบบและข้อมูลที่ต้องกรอกกับ [ตัวอย่างกรมสรรพากร](https://www.rd.go.th/fileadmin/tax_pdf/withhold/approve_wh3_081156.pdf) ก่อนพัฒนาระบบออกหนังสือรับรองจริง
