@@ -3,7 +3,7 @@ from odoo.exceptions import UserError
 
 from .treasury import cents
 
-LAB = ("express_bridge_lab_p24", "express_bridge_lab_p25")
+LAB = ("express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26")
 
 
 class BankSlice(models.Model):
@@ -124,13 +124,14 @@ class AmountWorkflow(models.AbstractModel):
                 or (links.debit_move_id | links.credit_move_id) != lines):
             raise UserError("การกระทบยอดเปลี่ยนไป กรุณาตรวจสอบใหม่")
 
-    def _close_remaining(self, statements, books):
-        account = books.line_id.account_id
+    def _close_remaining(self, statements, books, expected=None):
+        expected = books.line_id if expected is None else expected
+        account = expected.account_id
         for st in statements:
             offsets = self._bank_offsets(st)
             if offsets:
                 (st | offsets).move_id.line_ids.filtered(lambda l: l.account_id == account).reconcile()
-        lines = books.line_id | statements.move_id.line_ids.filtered(lambda l: l.account_id == account)
+        lines = expected | statements.move_id.line_ids.filtered(lambda l: l.account_id == account)
         lines.reconcile()
         if not all(l.reconciled for l in lines) or not all(s.is_reconciled for s in statements):
             raise UserError("ยอดส่วนที่คงไว้ยังปิดไม่ครบ")

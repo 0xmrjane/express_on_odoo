@@ -136,20 +136,34 @@
     <section class="bank-review partial-review" t-if="tab.partial and maker">
      <t t-set="p" t-value="tab.partial"/>
      <t t-set="tot" t-value="partialTotals"/>
-     <strong>ย้อนบางส่วน · <t t-esc="p.row.bank"/></strong> เลือกแถวที่จะเปิดใหม่ทั้งสองฝั่ง ยอดต้องตรงกันและเหลือรายการในกลุ่ม
+     <strong>ย้อนบางส่วน · <t t-esc="p.row.bank"/></strong> <t t-if="p.row.limits">กรอกยอดบวกที่จะย้อนแต่ละแถว หรือกดเต็มยอด เว้นว่างเพื่อคงไว้</t><t t-else="">เลือกแถวที่จะเปิดใหม่ทั้งสองฝั่ง ยอดต้องตรงกันและเหลือรายการในกลุ่ม</t>
      <div class="partial-columns">
       <div t-foreach="[true,false]" t-as="side" t-key="side">
        <b t-esc="side?'Statement':'บัญชี'"/>
        <label t-foreach="p.row.parts.filter(x => x.imported === side)" t-as="part" t-key="part.id">
-        <input type="checkbox" t-att-checked="p.selected.includes(part.id)" t-on-change="() => this.togglePartial(part.id)"/>
+        <input t-if="!p.row.limits" type="checkbox" t-att-checked="p.selected.includes(part.id)" t-on-change="() => this.togglePartial(part.id)"/>
         <span t-esc="part.day"/> <span t-esc="part.ref"/> <b t-esc="money(part.cents/100)"/>
+        <t t-if="p.row.limits">
+         <input class="cut" type="number" min="0" step="0.01" t-att-max="Math.abs(part.cents)/100" t-att-value="p.cuts[part.id]" t-on-input="ev => this.tab.partial.cuts[part.id]=ev.target.value"/>
+         <button t-on-click="() => p.cuts[part.id]=(Math.abs(part.cents)/100).toFixed(2)">เต็มยอด</button>
+        </t>
        </label>
       </div>
+     </div>
+     <div class="tools" t-if="p.row.limits">
+      <t t-foreach="['fee','earned','paid']" t-as="k" t-key="k">
+       <label t-if="p.row.limits[k]">
+        <t t-esc="k==='fee'?'ค่าธรรมเนียม':k==='earned'?'ดอกเบี้ยรับ':'ดอกเบี้ยจ่าย'"/>
+        <span> จาก <t t-esc="money(p.row.limits[k]/100)"/></span>
+        <input class="cut" type="number" min="0" step="0.01" t-att-name="k" t-att-max="p.row.limits[k]/100" t-att-value="p.charges[k]" t-on-input="ev => this.tab.partial.charges[k]=ev.target.value"/>
+        <span>คงไว้ <t t-esc="money(tot.left[k]/100)"/></span>
+       </label>
+      </t>
      </div>
      <div class="tools">
       <span>Statement <b t-esc="money(tot.bank/100)"/></span>
       <span>บัญชี <b t-esc="money(tot.books/100)"/></span>
-      <span>ผลต่าง <b t-esc="money((tot.bank-tot.books)/100)"/></span>
+      <span>ผลต่าง <b t-esc="money((p.row.limits?tot.difference:tot.bank-tot.books)/100)"/></span>
       <span t-if="tot.valid">คงไว้ <b t-esc="money(tot.keep/100)"/></span>
       <button class="primary" t-att-disabled="state.busy or !tot.valid" t-on-click="sendPartial">ส่งย้อนบางส่วน</button>
       <button t-on-click="() => this.tab.partial=null">ยกเลิก</button>
@@ -167,6 +181,7 @@
      </div>
      <section class="bank-charges" t-if="g.adjustable">
       <strong>ค่าธรรมเนียมและดอกเบี้ย</strong>
+      <span t-if="state.data.multiCharges"> · ลงส่วนต่างวันที่ <t t-esc="g.postingDate"/></span>
       <span t-if="!g.books">ลงทั้งยอดจาก Statement โดยไม่มีรายการบัญชีตั้งต้น</span>
       <div class="tools">
        <span>เติมยอดส่วนต่าง</span>
@@ -175,14 +190,14 @@
        <button t-if="g.difference gt 0" t-on-click="() => this.fillCharge('earned')">ดอกเบี้ยรับ</button>
       </div>
       <form class="tools" t-on-submit.prevent="sendAdjustment">
-       <label>ค่าธรรมเนียม · 620000<input name="fee" type="number" min="0" step="0.01" t-model="tab.charges.fee"/></label>
-       <label>ดอกเบี้ยรับ · 451000<input name="earned" type="number" min="0" step="0.01" t-model="tab.charges.earned"/></label>
-       <label>ดอกเบี้ยจ่าย · 621000<input name="paid" type="number" min="0" step="0.01" t-model="tab.charges.paid"/></label>
+       <label>ค่าธรรมเนียม · 620000<input name="fee" type="number" min="0" step="0.01" t-att-value="tab.charges.fee" t-on-input="ev => this.tab.charges.fee=ev.target.value"/></label>
+       <label>ดอกเบี้ยรับ · 451000<input name="earned" type="number" min="0" step="0.01" t-att-value="tab.charges.earned" t-on-input="ev => this.tab.charges.earned=ev.target.value"/></label>
+       <label>ดอกเบี้ยจ่าย · 621000<input name="paid" type="number" min="0" step="0.01" t-att-value="tab.charges.paid" t-on-input="ev => this.tab.charges.paid=ev.target.value"/></label>
        <span>คงต่าง <b t-esc="money(g.remainder/100)"/></span>
        <button class="primary" t-att-disabled="!g.ready or state.busy">ส่งตรวจส่วนต่าง</button>
       </form>
      </section>
-     <p t-if="state.data.bankDifferences and g.bank gt 1 and g.difference !== 0">กรณีมีส่วนต่าง ให้เลือก Statement ครั้งละหนึ่งแถว</p>
+     <p t-if="state.data.bankDifferences and !state.data.multiCharges and g.bank gt 1 and g.difference !== 0">กรณีมีส่วนต่าง ให้เลือก Statement ครั้งละหนึ่งแถว</p>
     </div>
     <table><thead><tr><th>วันที่</th><th>ธนาคาร</th><th>อ้างอิง</th><th>ยอด</th><th>สถานะ</th><th>คู่บัญชี</th></tr></thead>
      <tbody>

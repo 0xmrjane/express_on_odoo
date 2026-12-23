@@ -145,3 +145,8 @@
     .tools { flex-wrap: wrap; }
     input { width: 112px; }
 }
+
+.treasury .partial-review {
+    input.cut { width: 105px; }
+    .partial-columns label { flex-wrap: wrap; align-items: center; }
+}

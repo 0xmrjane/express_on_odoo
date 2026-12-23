@@ -220,6 +220,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [วิธีใช้ ผังบัญชีทดลอง และผลทดสอบ](docs/bank-adjustments.md)
 
+## Adjusted groups · กระทบยอดหลายต่อหลายพร้อมส่วนต่าง
+
+เลือกหลายแถวทั้งฝั่ง Statement และบัญชี ระบุค่าธรรมเนียม ดอกเบี้ยรับ และดอกเบี้ยจ่ายรวมกันได้ เมื่อย้อนบางส่วน ให้ระบุยอดรายแถวและส่วนต่างแต่ละประเภทที่จะย้อน ผู้อนุมัติเห็นทั้งยอดที่เปิดใหม่และยอดที่คงไว้
+
+[วิธีใช้ ตัวอย่างการย้อน และผลทดสอบ](docs/adjusted-groups.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

@@ -5,6 +5,7 @@ from .treasury import cents
 
 
 LAB = "express_bridge_lab_p25"
+MULTI = "express_bridge_lab_p26"
 TYPES = {
     "fee": ("ค่าธรรมเนียมธนาคาร", "620000", "expense", -1),
     "earned": ("ดอกเบี้ยรับ", "451000", "income_other", 1),
@@ -39,6 +40,10 @@ class BankDifferences(models.AbstractModel):
         return account
 
     def _difference_request(self, action, target, values, execute=False):
+        if self.env.cr.dbname == MULTI:
+            return self._multi_difference(action, target, values, execute)
+        if action == "reduce_adjustment":
+            raise UserError("Unsupported operation")
         if self.env.cr.dbname != LAB:
             raise UserError("Unsupported database")
         ids = values.get("ids")

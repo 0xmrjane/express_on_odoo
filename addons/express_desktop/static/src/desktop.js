@@ -281,22 +281,24 @@ class Desktop extends Component {
             (this.state.data.bankMany || Math.min(bank.length,books.length) === 1) &&
             difference === 0 && selected.every(i => i.bank === selected[0].bank &&
                 Math.sign(i.amount) === Math.sign(selected[0].amount));
-        const adjustable = this.state.data.bankDifferences && bank.length === 1 &&
-            selected.length <= 201 && difference !== 0 && selected.every(i =>
+        const adjustable = this.state.data.bankDifferences &&
+            (this.state.data.multiCharges ? bank.length > 0 : bank.length === 1) &&
+            selected.length <= 201 && (difference !== 0 || this.state.data.multiCharges) && selected.every(i =>
                 i.bank === bank[0].bank && Math.sign(i.amount) === Math.sign(bank[0].amount));
         const fields = this.tab.charges;
         const amount = key => Math.round(Number(fields[key]) * 100);
         const remainder = difference - amount("earned") + amount("fee") + amount("paid");
-        const ready = adjustable && remainder === 0 && Object.values(fields).every(v =>
+        const ready = adjustable && Object.values(fields).some(v => Number(v) > 0) && remainder === 0 && Object.values(fields).every(v =>
             v === "" || (/^[0-9]+([.][0-9]{1,2})?$/.test(String(v)) && Number(v) <= 20000000));
-        return {adjustable, ready, remainder, statement:bank[0]?.id,
+        return {adjustable, ready, remainder, statement:Math.min(...bank.map(i => i.id)),
+            postingDate:bank.map(i => i.day).sort().pop(),
             bank:bank.length, books:books.length, incoming:total(bank), ledger:total(books),
-            difference, valid, ids:selected.map(i => i.id)};
+            difference, valid:valid && !Object.values(fields).some(v => Number(v) > 0), ids:selected.map(i => i.id)};
     }
     fillCharge(key) {
         const fields = {fee:"", earned:"", paid:""};
         fields[key] = (Math.abs(this.reconciliation.difference) / 100).toFixed(2);
-        this.tab.charges = fields;
+        Object.assign(this.tab.charges, fields);
     }
     sendAdjustment() {
         const g = this.reconciliation;
@@ -304,7 +306,7 @@ class Desktop extends Component {
             {ids:g.ids, ...this.tab.charges});
     }
     toggleBank(id) {
-        this.tab.charges = {fee:"", earned:"", paid:""};
+        Object.assign(this.tab.charges, {fee:"", earned:"", paid:""});
         const t = this.tab;
         t.selected = t.selected.includes(id) ? t.selected.filter(n => n !== id) : [...t.selected,id];
     }
@@ -337,7 +339,8 @@ class Desktop extends Component {
     }
     openPartial(row) {
         this.tab.slice = null;
-        this.tab.partial = {row, selected:[]};
+        this.tab.partial = {row, selected:[], cuts:Object.fromEntries(row.parts.map(i => [i.id,""])),
+            charges:{fee:"", earned:"", paid:""}};
         this.tab.inspect = null;
         this.tab.selected = [];
         requestAnimationFrame(() => document.querySelector(".treasury .partial-review")?.scrollIntoView({block:"nearest"}));
@@ -346,7 +349,31 @@ class Desktop extends Component {
         const p = this.tab.partial;
         p.selected = p.selected.includes(id) ? p.selected.filter(n => n !== id) : [...p.selected,id];
     }
+    get adjustedTotals() {
+        const {row, cuts, charges} = this.tab.partial;
+        let valid = true, bank = 0, books = 0, total = 0;
+        const read = (s, max) => {
+            const n = Math.round(Number(s)*100);
+            if ((s !== "" && !/^[0-9]+([.][0-9]{1,2})?$/.test(String(s))) || n > max) valid = false;
+            return n;
+        };
+        for (const i of row.parts) {
+            const n = Math.sign(i.cents) * read(cuts[i.id], Math.abs(i.cents));
+            if (i.imported) { total += i.cents; bank += n; }
+            else books += n;
+        }
+        const left = {};
+        let difference = bank - books;
+        for (const key of Object.keys(charges)) {
+            const n = read(charges[key], row.limits[key]);
+            difference += key === "earned" ? -n : n;
+            left[key] = row.limits[key] - n;
+        }
+        return {bank, books, keep:total-bank, difference, left,
+            valid:valid && bank !== 0 && bank !== total && difference === 0};
+    }
     get partialTotals() {
+        if (this.tab.partial.row.limits) return this.adjustedTotals;
         const {row, selected} = this.tab.partial;
         let bank = 0, books = 0, total = 0;
         for (const i of row.parts) {
@@ -359,6 +386,10 @@ class Desktop extends Component {
     }
     sendPartial() {
         const {row, selected} = this.tab.partial;
+        if (this.partialTotals.valid && row.limits) {
+            const p = this.tab.partial;
+            return this.review("reduce_adjustment", row.undoKey, {ids:row.ids,cuts:{...p.cuts},...p.charges});
+        }
         if (this.partialTotals.valid) {
             return this.review("partial_undo", row.undoKey, {ids:row.ids, selected:[...selected]});
         }
@@ -420,7 +451,7 @@ class Desktop extends Component {
     reviewLabel(action) {
         return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
-                adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+                reduce_adjustment:"ย้อนบางส่วนพร้อมส่วนต่าง", adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
                 rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
     }
@@ -433,7 +464,7 @@ class Desktop extends Component {
             const decision = ["approved","rejected"].includes(action);
             await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
                 decision ? [target, action === "approved", reason] : [action,target,values,reason]);
-            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; this.tab.partial = null; this.tab.slice = null; }
+            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; Object.assign(this.tab.charges, {fee:"", earned:"", paid:""}); this.tab.partial = null; this.tab.slice = null; }
             if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
             this.state.posting = null;
             await this.reload();
