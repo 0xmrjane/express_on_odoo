@@ -176,6 +176,14 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [Period lock and test instructions / วิธีปิดงวดและตรวจยอด](docs/lab.md#register)
 
+## Phase 19 · Approval dashboard / งานรออนุมัติ
+
+**Requester → Approver → Audit Log** · A separate reviewer approves or rejects the request. Approval executes the action in the same transaction.
+
+> ผู้ขอส่งเอกสารจากเมนูลงบัญชี ผู้อนุมัติตรวจยอดใน **รออนุมัติ** ผู้ตรวจสอบดูเหตุผลและผลย้อนหลังใน **Audit Log** ใช้ขั้นตอนเดียวกันสำหรับออกใบแทน 50 ทวิและเปิดงวดล่าสุด
+
+[Role setup and lab results / กำหนดสิทธิ์และผลทดสอบ](docs/phase19.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
