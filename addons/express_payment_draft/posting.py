@@ -8,7 +8,7 @@ class Posting(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _posting_access(self):
-        return (self.env.cr.dbname in ("express_bridge_lab_p15", "express_bridge_lab_p16", "express_bridge_lab_p17")
+        return (self.env.cr.dbname in ("express_bridge_lab_p15", "express_bridge_lab_p16", "express_bridge_lab_p17", "express_bridge_lab_p18")
                 and self.env.company.currency_id.name == "THB"
                 and self.env.user.has_group("base.group_system")
                 and self.env.user.has_group("account.group_account_manager"))
@@ -73,6 +73,8 @@ class Posting(models.AbstractModel):
         if not record or record.state != "draft" or record.write_date.isoformat() != version:
             raise UserError(_("Draft changed or already posted. Refresh Desktop."))
         day = record.date if pay else record.invoice_date
+        if day and service._phase18():
+            service._check_open(min(day, record.date))
         if not day or day > fields.Date.context_today(service) or not record.partner_id:
             raise UserError(_("Check partner and document date."))
         if pay:

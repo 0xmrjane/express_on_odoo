@@ -1,0 +1,10 @@
+<odoo noupdate="1">
+    <record id="wht_seq" model="ir.sequence">
+        <field name="name">Express lab 50 Tawi</field>
+        <field name="code">express.tax.certificate</field>
+        <field name="prefix">WHT-</field>
+        <field name="padding">6</field>
+        <field name="implementation">no_gap</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

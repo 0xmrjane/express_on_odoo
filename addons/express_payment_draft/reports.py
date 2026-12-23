@@ -8,7 +8,7 @@ class Reports(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _tax_lab(self):
-        return self.env.cr.dbname in ("express_bridge_lab_p16", "express_bridge_lab_p17") and self._posting_access()
+        return self.env.cr.dbname in ("express_bridge_lab_p16", "express_bridge_lab_p17", "express_bridge_lab_p18") and self._posting_access()
 
     @api.model
     def desktop_data(self):
@@ -56,6 +56,8 @@ class Reports(models.AbstractModel):
         journal = env["account.journal"].search(scope + [("code", "=", "MISC")])
         if len(account) != 1 or len(journal) != 1:
             raise UserError(_("Check withholding accounts and journal."))
+        if self._phase18():
+            self._check_open(fields.Date.today())
         before = doc.amount_residual
         value = amount if sale else -amount
         entry = env["account.move"].create(dict(

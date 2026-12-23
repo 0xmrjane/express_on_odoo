@@ -53,7 +53,7 @@ def render(info, fmt):
     html += "<h1>" + escape(header[0]) + "</h1>" + "".join("<p>" + escape(h) + "</p>" for h in header[1:])
     html += "<table><thead><tr>" + "".join(map(cell, table[0])) + "</tr></thead><tbody>"
     html += "".join("<tr>" + "".join(map(cell, row)) + "</tr>" for row in table[1:]) + "</tbody></table>"
-    if info["inputs"]:
+    if info["inputs"] or info.get("registered"):
         style, body = html.split("</style>")
         html = style + "td{padding:5px} td:first-child{width:37%} h1{font-size:18px} </style>"
         for number, purpose in [(1, "แนบแบบแสดงรายการ"), (2, "เก็บไว้เป็นหลักฐาน")]:
