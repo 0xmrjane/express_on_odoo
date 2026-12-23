@@ -107,6 +107,14 @@ Open **ใบลดหนี้**, select a Desktop credit and choose **ยก�
 
 [Phase 11 checks / ตรวจยอดหลังยกเลิกใบลดหนี้](docs/lab.md#void-credit)
 
+## Draft payment planning / จำลองแผนรับและจ่ายเงิน
+
+Open **แผนรับเงิน** or **แผนจ่ายเงิน** to review draft amounts by partner and due date. Only active draft credits linked to each invoice reduce its projected amount. Enter a partial amount to preview the remainder, or click the reference to inspect the source in another tab.
+
+> เลือกคู่ค้าและกำหนดชำระ แล้วกรอกยอดที่ต้องการลองรับหรือจ่าย ตารางสรุปเฉพาะแถวที่แสดงและไม่รวมค่าที่กรอกผิด ยอดจำลองแยกตามแท็บและหายเมื่อปิดแท็บหรือโหลดหน้าเว็บใหม่ ไม่มีการสร้างรายการชำระเงิน
+
+These figures describe drafts only. They do not show posted receivables, payables or payment history. [Phase 12 lab checks / วิธีตรวจยอด](docs/lab.md#planning)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -119,16 +127,12 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Draft reconciliation / กระทบยอดเอกสาร | 10 ใบขาย · 7 ใบซื้อ · ผลต่าง 0.00 บาท | [verify_drafts.py](verify_drafts.py) |
 | Opening stock / สต็อกตั้งต้น | 25 รหัส × 2 คลัง · ตรงกัน 50 รายการ | [verify_stock.py](verify_stock.py) |
 | Desktop / หน้าจอ | 7 เมนู · เปิดและปิดแท็บ · คงตัวกรอง | [verify_desktop.py](verify_desktop.py) |
-
 | Draft editor / ฟอร์มเอกสาร | สร้าง แก้ไข เพิ่มสินค้า และยกเลิกการแก้ไขทั้งใบขายและใบซื้อ | [verify_editor.py](verify_editor.py) |
-
 | Warehouse selection / เลือกคลัง | EX01 จ่าย 2 · EX02 รับ 3 · ไม่ลงบัญชี | [verify_transfer.py](verify_transfer.py) |
-
 | Returns / คืนสินค้า | ยอดตรง 50 คู่สินค้า–คลัง · ไม่มีรายการบัญชีที่ผ่านรายการ | [verify_returns.py](verify_returns.py) |
-
 | Partial returns / คืนบางส่วน | ใบลดหนี้ร่าง 3 ใบ · ตรวจยอดรายบรรทัดและคงเหลือ 50 คู่ | [verify_credits.py](verify_credits.py) |
-
 | Credit cancellation / ยกเลิกใบลดหนี้ | ย้อน 3 ใบ · ตรวจ 50 คู่สินค้าและคลัง · ทดสอบออกใหม่สลับลำดับ | [verify_void.py](verify_void.py) |
+| Draft planning / แผนรับ–จ่าย | ตรวจเอกสาร 20 ใบ ทั้งก่อนและหลังยกเลิกใบลดหนี้ | [verify_plan.py](verify_plan.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

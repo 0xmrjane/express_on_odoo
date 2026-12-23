@@ -239,3 +239,21 @@ exec(open("verify_void.py", encoding="utf-8").read())
 check_void_records(env)
 check_out_of_order(env)
 ~~~
+
+<a id="planning"></a>
+## Phase 12 | Draft payment planning / แผนรับ–จ่ายจากฉบับร่าง
+
+Use a database and filestore copy of the completed Phase 11 lab named express_bridge_lab_p12. Restart Odoo with the updated express_desktop addon and open /odoo/express-desktop. The Phase 12 copy stays outside the write-enabled lab list. The two planning tabs require no payment journal.
+
+> เปิด **แผนรับเงิน** เพื่อดูใบขายหรือ **แผนจ่ายเงิน** เพื่อดูใบซื้อ เอกสารเรียงตามวันครบกำหนด ฟิลเตอร์เทียบวันที่กับวันปัจจุบันของผู้ใช้ Odoo เลือกชื่อคู่ค้า ค้นหาเลขที่เอกสาร หรือเปิดดูต้นทางในอีกแท็บได้
+
+| Sample / ชุดข้อมูล | Sales / รับจากใบขาย | Bills / จ่ายตามใบซื้อ |
+| --- | ---: | ---: |
+| Phase 10 · 3 active draft credits | 185,063.99 | 483,329.70 |
+| Phase 12 · 3 cancelled credits | 191,580.29 | 486,796.50 |
+
+The plan uses gross draft totals less linked draft credits in THB. It is a projection only. It does not use payment history or post entries. Filters restrict the summary to visible rows. **ล้างยอดจำลองทั้งแท็บ** clears all inputs in the current planning tab, including hidden rows. Switching tabs preserves inputs. Closing a tab or reloading the browser discards them.
+
+> ลองค้นหา LAB-P8-SALE แล้วกรอก 1000.10 ในฐาน Phase 12 ยอดจำลองคงเหลือ 5,933.50 บาท หากกรอกเกินยอด ติดลบ หรือเกินสองตำแหน่ง ระบบเตือนและไม่นำค่าที่กรอกมาหัก ตัวเลขนี้ยังไม่ได้ตรวจสอบกับยอดชำระจริง
+
+Run check_plan(page) from verify_plan.py in a fresh authenticated Playwright session on the Phase 12 copy. Use check_plan(page, active=True) on the Phase 10 sample to test active credits. The browser test covers filtering, overpayment, partial amounts, navigating to a document, independent tab state and reset.
