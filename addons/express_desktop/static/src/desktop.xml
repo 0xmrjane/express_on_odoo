@@ -56,17 +56,17 @@
      <h4>วงเงินเบิกเกินบัญชี (OD) · บาท</h4>
      <table><thead><tr><th>ธนาคาร</th><th>ยอดบัญชี</th><th>วงเงิน OD</th><th>รออนุมัติ</th><th>จ่ายรอกระทบยอด</th><th>พร้อมใช้</th><th>สถานะรวมยอดกันไว้</th></tr></thead>
       <tbody><tr t-foreach="state.data.overdraft" t-as="b" t-key="b.code" t-att-data-bank="b.code">
-       <td t-esc="b.code"/><td t-esc="money(b.balance/100)"/>
+       <td><t t-esc="b.code"/><small t-if="b.threshold">เตือน <t t-esc="b.threshold"/>%</small></td><td t-esc="money(b.balance/100)"/>
        <td><t t-esc="money(b.limit/100)"/><small t-if="b.proposed !== null">รอปรับเป็น <t t-esc="money(b.proposed/100)"/></small></td>
        <td t-esc="money(b.pending/100)"/><td t-esc="money(b.clearing/100)"/>
        <td><b t-esc="money(b.available/100)"/></td>
-       <td t-att-class="b.available lt 0?'neg':b.used or !b.available?'od-warning':''" t-esc="odMessage(b.available,b.limit)"/>
+       <td t-att-class="b.available lt 0?'neg':b.used or !b.available?'od-warning':''" t-esc="odMessage(b.available,b.limit,b.threshold)"/>
       </tr></tbody>
      </table>
      <p>พร้อมใช้ = ยอดบัญชี + OD ที่อนุมัติ − เงินออกที่รออนุมัติและรอกระทบยอด · เงินเข้าจะเพิ่มยอดเมื่อกระทบยอดแล้ว</p>
      <div class="tools" t-if="maker">
       <t t-set="change" t-value="odChange"/>
-      <label>บัญชีปรับ OD<select name="odBank" t-model="tab.odBank" t-on-change="() => this.tab.odLimit=''">
+      <label>บัญชีปรับ OD<select name="odBank" t-model="tab.odBank" t-on-change="() => { this.tab.odLimit=''; this.tab.alertPercent=''; }">
        <option t-foreach="state.data.overdraft" t-as="b" t-key="b.code" t-att-value="b.code" t-esc="b.code"/>
       </select></label>
       <label>วงเงินใหม่ · 0 เพื่อปิด OD<input name="odLimit" type="number" min="0" max="20000000" step="0.01" t-att-value="tab.odLimit" t-on-input="ev => this.tab.odLimit=ev.target.value"/></label>
@@ -75,6 +75,36 @@
       <span t-elif="change.valid and change.after lt 0" class="neg">ต่ำกว่ายอดที่ใช้และกันไว้</span>
       <span t-elif="change.valid">หลังปรับ พร้อมใช้ <b t-esc="money(change.after/100)"/></span>
      </div>
+     <div class="tools" t-if="state.data.odToday and maker">
+      <t t-set="policy" t-value="odChange.bank"/>
+      <label>เกณฑ์เตือน <t t-esc="policy.code"/> · ปัจจุบัน <t t-esc="policy.threshold"/>%
+       <input type="number" name="alertPercent" min="1" max="100" step="1" placeholder="1–100%" t-att-value="tab.alertPercent" t-on-input="ev => this.tab.alertPercent=ev.target.value"/>
+      </label>
+      <button class="primary" t-att-disabled="state.busy or policy.nextThreshold or !(+tab.alertPercent gt 0 and +tab.alertPercent lt 101) or +tab.alertPercent%1 !== 0 or +tab.alertPercent === policy.threshold" t-on-click="requestThreshold">ส่งปรับเกณฑ์เตือน</button>
+      <span t-if="policy.nextThreshold">รออนุมัติ <t t-esc="policy.nextThreshold"/>%</span>
+      <span>เกณฑ์เตือนใช้กับยอดรวมเงินที่กันไว้ ไม่มีผลต่อเพดาน OD</span>
+     </div>
+     <details class="od-history" t-if="state.data.odToday">
+      <summary>รายงาน OD รายวัน</summary>
+      <t t-set="rep" t-value="odDaily"/>
+      <div class="tools">
+       <label>บัญชี<select name="historyBank" t-model="tab.historyBank"><option>BNK1</option><option>BNK2</option></select></label>
+       <label>เดือน<input name="historyMonth" type="month" t-model="tab.historyMonth" t-att-max="state.data.odToday.slice(0,7)"/></label>
+       <span>ใช้ OD สูงสุด <b t-esc="money(rep.peak/100)"/></span>
+       <span>เกินวงเงิน <b t-esc="rep.breaches"/> วัน</span>
+      </div>
+      <p>ยอดลงบัญชีตามวันที่เอกสาร ไม่รวมเงินกันไว้ · ใช้วงเงินและเกณฑ์ล่าสุดของแต่ละวันตามเวลาไทย · วันนี้เป็นยอดระหว่างวัน</p>
+      <div class="od-scroll">
+       <table><thead><tr><th>วันที่</th><th>ยกมา</th><th>สุทธิ</th><th>คงเหลือ</th><th>วงเงิน</th><th>ใช้ OD</th><th>เกณฑ์</th><th>สถานะ</th></tr></thead>
+        <tbody><tr t-foreach="rep.rows" t-as="r" t-key="r.day" t-att-data-day="r.day">
+         <td t-esc="r.day"/><td t-esc="money(r.opening/100)"/><td t-esc="money(r.net/100)"/>
+         <td t-esc="money(r.balance/100)"/><td t-esc="money(r.limit/100)"/><td t-esc="money(r.used/100)"/>
+         <td><t t-esc="r.threshold"/>%</td>
+         <td t-att-class="r.used gt r.limit?'neg':r.used?'od-warning':''"><t t-esc="r.status"/><t t-esc="r.used?odMessage(r.balance+r.limit,r.limit,r.threshold):'ยังไม่ใช้ OD'"/></td>
+        </tr></tbody>
+       </table>
+      </div>
+     </details>
     </section>
     <form t-if="maker" class="tools" t-on-submit.prevent="submitCash">
      <label>รายการ<select name="op" t-model="tab.op" t-on-change="() => this.tab.bill=''">
@@ -264,7 +294,7 @@
     <table><thead><tr><th>คำขอ</th><th>เวลา UTC</th><th>ผู้ทำรายการ</th><th>งาน</th><th>รายละเอียด</th><th>เหตุผล</th><th>ผล</th></tr></thead>
      <tbody><tr t-foreach="rows" t-as="r" t-key="r.id">
       <td t-esc="r.request || r.id"/><td t-esc="r.time"/><td t-esc="r.actor || r.maker"/>
-      <td t-esc="reviewLabel(r.action)"/><td><t t-esc="r.summary"/><div t-if="r.od" t-att-class="r.od.available lt 0?'neg':'od-warning'">หลังอนุมัติรวมยอดกันไว้ <b t-esc="money(r.od.available/100)"/> บาท · <t t-esc="odMessage(r.od.available,r.od.limit)"/></div><details t-if="r.items and r.items.length"><summary>ตรวจรายการ</summary>
+      <td t-esc="reviewLabel(r.action)"/><td><t t-esc="r.summary"/><div t-if="r.od" t-att-class="r.od.available lt 0?'neg':'od-warning'">หลังอนุมัติรวมยอดกันไว้ <b t-esc="money(r.od.available/100)"/> บาท · <t t-esc="odMessage(r.od.available,r.od.limit,r.od.threshold)"/></div><details t-if="r.items and r.items.length"><summary>ตรวจรายการ</summary>
       <div t-foreach="r.items" t-as="i" t-key="i.ref"><t t-esc="i.day"/> · <t t-esc="i.ref"/> · <b t-esc="money(i.amount)"/></div></details></td><td t-esc="r.note || r.reason"/>
       <td><b t-if="r.event" t-esc="reviewLabel(r.event)"/>
        <t t-elif="checker and !r.own">

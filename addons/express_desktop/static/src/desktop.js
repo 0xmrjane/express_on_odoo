@@ -438,12 +438,48 @@ class Desktop extends Component {
         } catch(e) { t.error = e.data?.message || e.message; }
         finally { this.state.busy = false; ev.target.value = ""; }
     }
-    odMessage(available, limit) {
+    get odDaily() {
+        const t = this.tab;
+        const bank = this.state.data.overdraft.find(b => b.code === t.historyBank);
+        const end = this.state.data.odToday;
+        const rows = [];
+        let balance = 0, limit = 0, threshold = 80, index = 0, peak = 0, breaches = 0;
+        if (t.historyMonth && t.historyMonth <= end.slice(0,7)) {
+            const start = t.historyMonth + "-01";
+            const advance = entry => {
+                balance += entry.net || 0;
+                limit = entry.limit ?? limit;
+                threshold = entry.threshold ?? threshold;
+            };
+            while (bank.history[index]?.day < start) advance(bank.history[index++]);
+            const date = new Date(start + "T00:00:00Z");
+            for (let n=0; n<31; n++, date.setUTCDate(date.getUTCDate()+1)) {
+                const day = date.toISOString().slice(0,10);
+                if (day > end || !day.startsWith(t.historyMonth)) break;
+                const opening = balance;
+                if (bank.history[index]?.day === day) advance(bank.history[index++]);
+                const used = Math.max(0,-balance);
+                peak = Math.max(peak,used);
+                if (used > limit) breaches++;
+                rows.push({day,opening,net:balance-opening,balance,limit,threshold,used,
+                    status:day === end ? "วันนี้ · " : ""});
+            }
+        }
+        return {rows:rows.reverse(),peak,breaches};
+    }
+    requestThreshold() {
+        const t = this.tab;
+        const value = Number(t.alertPercent);
+        if (Number.isInteger(value) && value > 0 && value <= 100) {
+            return this.review("od_alert","Alert:"+t.odBank,{bank:t.odBank,percent:value});
+        }
+    }
+    odMessage(available, limit, threshold=80) {
         if (available < 0) return "เกินวงเงิน OD " + this.money(-available / 100) + " บาท";
         if (available === 0) return "วงเงินพร้อมใช้หมด";
         if (available < limit) {
             const used = limit - available;
-            return (used * 5 >= limit * 4 ? "เตือน · ใช้ OD ตั้งแต่ 80% · " : "ใช้ OD ") +
+            return (used * 100 >= limit * threshold ? "เตือน · ใช้ OD ตั้งแต่ " + threshold + "% · " : "ใช้ OD ") +
                 this.money(used / 100) + " บาท";
         }
         return "ยังไม่ใช้ OD";
@@ -454,7 +490,7 @@ class Desktop extends Component {
         if (!bank || !["pay","transfer"].includes(t.op)) return null;
         const amount = Math.round(Number(t.amount || 0) * 100);
         const after = bank.available - amount;
-        return {after, available:bank.available, message:this.odMessage(after,bank.limit)};
+        return {after, available:bank.available, message:this.odMessage(after,bank.limit,bank.threshold)};
     }
     get odChange() {
         const t = this.tab;
@@ -482,7 +518,7 @@ class Desktop extends Component {
     get maker() { return this.state.data.roles?.includes("maker"); }
     get checker() { return this.state.data.roles?.includes("checker"); }
     reviewLabel(action) {
-        return {od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
+        return {od_alert:"เกณฑ์เตือน OD", od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
                 reduce_adjustment:"ย้อนบางส่วนพร้อมส่วนต่าง", adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
@@ -503,6 +539,7 @@ class Desktop extends Component {
                 this.open("audit");
                 return;
             }
+            if (action === "od_alert") this.tab.alertPercent = "";
             if (action === "od_limit") this.tab.odLimit = "";
             if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; Object.assign(this.tab.charges, {fee:"", earned:"", paid:""}); this.tab.partial = null; this.tab.slice = null; }
             if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
@@ -684,7 +721,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",odBank:"BNK1",odLimit:"",charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",historyBank:"BNK1",historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

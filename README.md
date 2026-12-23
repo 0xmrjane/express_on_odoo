@@ -232,6 +232,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [วิธีตั้งวงเงิน สูตรคำนวณ และผลทดสอบ](docs/overdraft.md)
 
+## OD alerts and daily history · เกณฑ์เตือนและรายงาน OD รายวัน
+
+ใน **เงินสดและธนาคาร** ตั้งเกณฑ์เตือนแยกตามบัญชีผ่านผู้อนุมัติอีกคน และเปิดรายงานเพื่อตรวจยอดใช้ OD สูงสุดและจำนวนวันที่เกินวงเงิน
+
+[การตั้งเกณฑ์และวิธีอ่านรายงาน](docs/od-history.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

@@ -7,7 +7,7 @@ from odoo.exceptions import UserError
 from .treasury import BANKS, cents
 
 
-LAB = "express_bridge_lab_p27"
+LAB = ("express_bridge_lab_p27", "express_bridge_lab_p28")
 OUTGOING = ("pay", "transfer")
 CONTROLLED = OUTGOING + ("od_limit",)
 
@@ -97,7 +97,7 @@ class OverdraftWorkflow(models.AbstractModel):
         return ""
 
     def _describe(self, action, target, values):
-        if self.env.cr.dbname != LAB or action != "od_limit":
+        if self.env.cr.dbname not in LAB or action != "od_limit":
             return super()._describe(action, target, values)
         code = values.get("bank")
         status = self._od_status(code)
@@ -107,7 +107,7 @@ class OverdraftWorkflow(models.AbstractModel):
         return f"{code} · {status['name']} · OD {status['limit']/100:,.2f} → {new/100:,.2f} THB"
 
     def _execute_request(self, req):
-        if self.env.cr.dbname != LAB or req.action != "od_limit":
+        if self.env.cr.dbname not in LAB or req.action != "od_limit":
             return super()._execute_request(req)
         journal = self._od_journal(req.payload["bank"])
         policy = self.env["express.bank.overdraft"].search([("journal_id", "=", journal.id)])
@@ -116,7 +116,7 @@ class OverdraftWorkflow(models.AbstractModel):
         return f"{journal.code} OD {policy.limit_cents/100:,.2f} THB"
 
     def _event(self, req, event, note):
-        if self.env.cr.dbname == LAB and req.action in CONTROLLED:
+        if self.env.cr.dbname in LAB and req.action in CONTROLLED:
             state = self._od_status(req.payload["bank"])
             note += (f" · วงเงิน {state['limit']/100:,.2f} · รออนุมัติ {state['pending']/100:,.2f}"
                      f" · รอกระทบยอด {state['clearing']/100:,.2f} · พร้อมใช้ {state['available']/100:,.2f}")
@@ -125,7 +125,7 @@ class OverdraftWorkflow(models.AbstractModel):
     @api.model
     def desktop_data(self):
         data = super().desktop_data()
-        if self.env.cr.dbname == LAB:
+        if self.env.cr.dbname in LAB:
             svc = self._service()
             data["overdraft"] = [svc._od_status(code) for code in BANKS]
             queue = {row["id"]: row for row in data["queue"]}
