@@ -438,7 +438,40 @@ class Desktop extends Component {
         } catch(e) { t.error = e.data?.message || e.message; }
         finally { this.state.busy = false; ev.target.value = ""; }
     }
+    odMessage(available, limit) {
+        if (available < 0) return "เกินวงเงิน OD " + this.money(-available / 100) + " บาท";
+        if (available === 0) return "วงเงินพร้อมใช้หมด";
+        if (available < limit) {
+            const used = limit - available;
+            return (used * 5 >= limit * 4 ? "เตือน · ใช้ OD ตั้งแต่ 80% · " : "ใช้ OD ") +
+                this.money(used / 100) + " บาท";
+        }
+        return "ยังไม่ใช้ OD";
+    }
+    get odPreview() {
+        const t = this.tab;
+        const bank = this.state.data.overdraft?.find(b => b.code === t.bank);
+        if (!bank || !["pay","transfer"].includes(t.op)) return null;
+        const amount = Math.round(Number(t.amount || 0) * 100);
+        const after = bank.available - amount;
+        return {after, available:bank.available, message:this.odMessage(after,bank.limit)};
+    }
+    get odChange() {
+        const t = this.tab;
+        const bank = this.state.data.overdraft.find(b => b.code === t.odBank);
+        const raw = t.odLimit;
+        const n = Math.round(Number(raw) * 100);
+        const valid = /^[0-9]{1,8}([.][0-9]{1,2})?$/.test(String(raw)) && n <= 2000000000;
+        const after = bank.available - bank.limit + n;
+        return {bank, valid, after, ready:valid && after >= 0 && bank.limit !== n && bank.proposed === null};
+    }
+    requestLimit() {
+        const t = this.tab;
+        if (this.odChange.ready) return this.review("od_limit", "OD:" + t.odBank,
+            {bank:t.odBank, limit:t.odLimit});
+    }
     submitCash() {
+        if (this.tab.kind === "cashbook" && this.odPreview?.after < 0) return;
         const t = this.tab;
         if (t.kind === "bankItems") {
             return this.review("statement",t.bank+"/"+t.preview[0].ref,{bank:t.bank,rows:t.preview,source:t.source});
@@ -449,7 +482,7 @@ class Desktop extends Component {
     get maker() { return this.state.data.roles?.includes("maker"); }
     get checker() { return this.state.data.roles?.includes("checker"); }
     reviewLabel(action) {
-        return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
+        return {od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
                 reduce_adjustment:"ย้อนบางส่วนพร้อมส่วนต่าง", adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
@@ -462,8 +495,15 @@ class Desktop extends Component {
         this.state.busy = true;
         try {
             const decision = ["approved","rejected"].includes(action);
-            await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
+            const outcome = await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
                 decision ? [target, action === "approved", reason] : [action,target,values,reason]);
+            if (outcome?.blocked) {
+                window.alert(outcome.blocked);
+                await this.reload();
+                this.open("audit");
+                return;
+            }
+            if (action === "od_limit") this.tab.odLimit = "";
             if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; Object.assign(this.tab.charges, {fee:"", earned:"", paid:""}); this.tab.partial = null; this.tab.slice = null; }
             if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
             this.state.posting = null;
@@ -644,7 +684,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",odBank:"BNK1",odLimit:"",charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

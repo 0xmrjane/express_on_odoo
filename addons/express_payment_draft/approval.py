@@ -4,7 +4,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
-LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26")
+LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27")
 
 
 class Approval(models.Model):
@@ -168,14 +168,21 @@ class Workflow(models.AbstractModel):
         service._guard_tax()
         if not isinstance(reason, str) or not reason.strip() or not isinstance(target, str) or not target:
             raise UserError("Specify target and reason")
+        controlled = self.env.cr.dbname == "express_bridge_lab_p27" and action in ("pay", "transfer", "od_limit")
+        if controlled:
+            service._od_lock()
         summary = service._describe(action, target, values)
         model = service.env["express.approval"]
         if model.search_count([("company_id", "=", service.env.company.id),
                                ("target", "=", target), ("state", "=", "pending")]):
             raise UserError("Already pending")
-        req = model.create(dict(company_id=service.env.company.id, maker_id=self.env.uid,
+        blocked = service._od_check(action, values) if controlled else ""
+        req = model.create(dict(state="rejected" if blocked else "pending", company_id=service.env.company.id, maker_id=self.env.uid,
                                 action=action, target=target, payload=values or {"target": target},
                                 reason=reason.strip()[:250], summary=summary))
+        if blocked:
+            service._event(req, "blocked", req.reason + " · " + blocked)
+            return {"blocked": blocked}
         service._event(req, "pending", req.reason)
         return req.id
 
@@ -189,10 +196,19 @@ class Workflow(models.AbstractModel):
             ("company_id", "=", service.env.company.id), ("id", "=", request_id), ("state", "=", "pending")])
         if not req or req.maker_id.id == self.env.uid or not note.strip():
             raise AccessError("Independent review and a reason are required")
+        od_lab = self.env.cr.dbname == "express_bridge_lab_p27"
+        if od_lab:
+            service._od_lock()
         result = ""
         if approve:
             if service._describe(req.action, req.target, req.payload) != req.summary:
                 raise UserError("Request changed. Reject and resubmit.")
+            if od_lab and req.action in ("pay", "transfer", "od_limit"):
+                blocked = service._od_check(req.action, req.payload, req.id)
+                if blocked:
+                    req.state = "rejected"
+                    service._event(req, "blocked", note.strip()[:250] + " · " + blocked)
+                    return {"blocked": blocked}
             result = service._execute_request(req)
         req.state = "approved" if approve else "rejected"
         service._event(req, req.state, note.strip()[:250] + (" · " + str(result) if result else ""))

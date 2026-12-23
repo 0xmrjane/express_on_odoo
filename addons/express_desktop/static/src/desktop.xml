@@ -52,6 +52,30 @@
    <article t-elif="tab.kind==='cashbook'" class="financial treasury">
     <div class="facts"><div t-foreach="rows" t-as="j" t-key="j.code"><small><t t-esc="j.code"/> · <t t-esc="j.name"/></small><b t-esc="money(j.balance)"/></div></div>
     <p class="notice">ยอดตามบัญชี · ธนาคารแสดงยอดหลังจับคู่ Statement · ฐานทดลอง ไม่มีการสั่งโอนเงินจริง</p>
+    <section class="od-panel" t-if="state.data.overdraft">
+     <h4>วงเงินเบิกเกินบัญชี (OD) · บาท</h4>
+     <table><thead><tr><th>ธนาคาร</th><th>ยอดบัญชี</th><th>วงเงิน OD</th><th>รออนุมัติ</th><th>จ่ายรอกระทบยอด</th><th>พร้อมใช้</th><th>สถานะรวมยอดกันไว้</th></tr></thead>
+      <tbody><tr t-foreach="state.data.overdraft" t-as="b" t-key="b.code" t-att-data-bank="b.code">
+       <td t-esc="b.code"/><td t-esc="money(b.balance/100)"/>
+       <td><t t-esc="money(b.limit/100)"/><small t-if="b.proposed !== null">รอปรับเป็น <t t-esc="money(b.proposed/100)"/></small></td>
+       <td t-esc="money(b.pending/100)"/><td t-esc="money(b.clearing/100)"/>
+       <td><b t-esc="money(b.available/100)"/></td>
+       <td t-att-class="b.available lt 0?'neg':b.used or !b.available?'od-warning':''" t-esc="odMessage(b.available,b.limit)"/>
+      </tr></tbody>
+     </table>
+     <p>พร้อมใช้ = ยอดบัญชี + OD ที่อนุมัติ − เงินออกที่รออนุมัติและรอกระทบยอด · เงินเข้าจะเพิ่มยอดเมื่อกระทบยอดแล้ว</p>
+     <div class="tools" t-if="maker">
+      <t t-set="change" t-value="odChange"/>
+      <label>บัญชีปรับ OD<select name="odBank" t-model="tab.odBank" t-on-change="() => this.tab.odLimit=''">
+       <option t-foreach="state.data.overdraft" t-as="b" t-key="b.code" t-att-value="b.code" t-esc="b.code"/>
+      </select></label>
+      <label>วงเงินใหม่ · 0 เพื่อปิด OD<input name="odLimit" type="number" min="0" max="20000000" step="0.01" t-att-value="tab.odLimit" t-on-input="ev => this.tab.odLimit=ev.target.value"/></label>
+      <button class="primary" t-att-disabled="state.busy or !change.ready" t-on-click="requestLimit">ส่งปรับวงเงิน OD</button>
+      <span t-if="change.bank.proposed !== null">รออนุมัติวงเงินใหม่</span>
+      <span t-elif="change.valid and change.after lt 0" class="neg">ต่ำกว่ายอดที่ใช้และกันไว้</span>
+      <span t-elif="change.valid">หลังปรับ พร้อมใช้ <b t-esc="money(change.after/100)"/></span>
+     </div>
+    </section>
     <form t-if="maker" class="tools" t-on-submit.prevent="submitCash">
      <label>รายการ<select name="op" t-model="tab.op" t-on-change="() => this.tab.bill=''">
       <option t-foreach="['fund','expense','return_cash','receive','pay','transfer']" t-as="op" t-key="op" t-att-value="op" t-esc="reviewLabel(op)"/>
@@ -65,9 +89,12 @@
       <t t-foreach="state.data.ledger" t-as="b" t-key="b.key">
        <option t-if="b.balance and b.kind===(tab.op==='receive'?'out_invoice':'in_invoice')" t-att-value="b.key"><t t-esc="b.code"/> · <t t-esc="b.name"/> · <t t-esc="money(b.balance)"/></option>
       </t></select></label>
-     <label>บาท<input name="amount" type="number" step=".01" min=".01" required="required" t-model="tab.amount"/></label>
-     <button class="primary" type="submit" t-att-disabled="state.busy">ส่งคำขอ</button>
+     <label>บาท<input name="amount" type="number" step=".01" min=".01" required="required" t-att-value="tab.amount" t-on-input="ev => this.tab.amount=ev.target.value"/></label>
+     <button class="primary" type="submit" t-att-disabled="state.busy or (odPreview and odPreview.after lt 0)">ส่งคำขอ</button>
     </form>
+    <p t-if="maker and odPreview" role="status" class="od-preview" t-att-class="odPreview.after lt 0?'neg':'od-warning'">
+     <t t-esc="tab.bank"/> · พร้อมใช้ <b t-esc="money(odPreview.available/100)"/> · หลังรายการ <b t-esc="money(odPreview.after/100)"/> · <t t-esc="odPreview.message"/>
+    </p>
     <p>เติมและคืนเงินสดย่อยผ่าน CSH1 · ค่าใช้จ่ายบัญชี 600000 · ใช้เลขอ้างอิงตรงกับ Statement</p>
    </article>
    <article t-elif="tab.kind==='bankItems'" class="financial treasury">
@@ -237,7 +264,7 @@
     <table><thead><tr><th>คำขอ</th><th>เวลา UTC</th><th>ผู้ทำรายการ</th><th>งาน</th><th>รายละเอียด</th><th>เหตุผล</th><th>ผล</th></tr></thead>
      <tbody><tr t-foreach="rows" t-as="r" t-key="r.id">
       <td t-esc="r.request || r.id"/><td t-esc="r.time"/><td t-esc="r.actor || r.maker"/>
-      <td t-esc="reviewLabel(r.action)"/><td><t t-esc="r.summary"/><details t-if="r.items and r.items.length"><summary>ตรวจรายการ</summary>
+      <td t-esc="reviewLabel(r.action)"/><td><t t-esc="r.summary"/><div t-if="r.od" t-att-class="r.od.available lt 0?'neg':'od-warning'">หลังอนุมัติรวมยอดกันไว้ <b t-esc="money(r.od.available/100)"/> บาท · <t t-esc="odMessage(r.od.available,r.od.limit)"/></div><details t-if="r.items and r.items.length"><summary>ตรวจรายการ</summary>
       <div t-foreach="r.items" t-as="i" t-key="i.ref"><t t-esc="i.day"/> · <t t-esc="i.ref"/> · <b t-esc="money(i.amount)"/></div></details></td><td t-esc="r.note || r.reason"/>
       <td><b t-if="r.event" t-esc="reviewLabel(r.event)"/>
        <t t-elif="checker and !r.own">

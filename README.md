@@ -226,6 +226,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [วิธีใช้ ตัวอย่างการย้อน และผลทดสอบ](docs/adjusted-groups.md)
 
+## Overdraft limits · วงเงินเบิกเกินบัญชีรายธนาคาร
+
+เปิด **เงินสดและธนาคาร** เพื่อดูวงเงิน OD ยอดที่กันไว้ และยอดพร้อมใช้ ผู้ขอส่งปรับวงเงินให้ผู้อนุมัติอีกคนตรวจ ระบบตรวจซ้ำก่อนจ่ายหรือโอนและบันทึกผลใน Audit Log
+
+[วิธีตั้งวงเงิน สูตรคำนวณ และผลทดสอบ](docs/overdraft.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

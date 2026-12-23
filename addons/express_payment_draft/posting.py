@@ -8,7 +8,7 @@ class Posting(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _posting_access(self):
-        if self.env.cr.dbname in ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26"):
+        if self.env.cr.dbname in ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27"):
             return self.env.su and self.env.company.currency_id.name == "THB"
         return (self.env.cr.dbname in ("express_bridge_lab_p15", "express_bridge_lab_p16", "express_bridge_lab_p17", "express_bridge_lab_p18")
                 and self.env.company.currency_id.name == "THB"

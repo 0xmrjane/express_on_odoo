@@ -40,7 +40,7 @@ class BankDifferences(models.AbstractModel):
         return account
 
     def _difference_request(self, action, target, values, execute=False):
-        if self.env.cr.dbname == MULTI:
+        if self.env.cr.dbname in (MULTI, "express_bridge_lab_p27"):
             return self._multi_difference(action, target, values, execute)
         if action == "reduce_adjustment":
             raise UserError("Unsupported operation")
