@@ -257,3 +257,34 @@ The plan uses gross draft totals less linked draft credits in THB. It is a proje
 > ลองค้นหา LAB-P8-SALE แล้วกรอก 1000.10 ในฐาน Phase 12 ยอดจำลองคงเหลือ 5,933.50 บาท หากกรอกเกินยอด ติดลบ หรือเกินสองตำแหน่ง ระบบเตือนและไม่นำค่าที่กรอกมาหัก ตัวเลขนี้ยังไม่ได้ตรวจสอบกับยอดชำระจริง
 
 Run check_plan(page) from verify_plan.py in a fresh authenticated Playwright session on the Phase 12 copy. Use check_plan(page, active=True) on the Phase 10 sample to test active credits. The browser test covers filtering, overpayment, partial amounts, navigating to a document, independent tab state and reset.
+
+<a id="draft-payments"></a>
+## Phase 13 | Persistent draft payments / บันทึกใบรับ–จ่าย
+
+Copy the Phase 12 database and filestore into express_bridge_lab_p13. Use the same isolated Odoo 18 configuration with the repository addons path. Install the optional addon and restart the lab.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab_p13 -i express_payment_draft --stop-after-init --no-http
+~~~
+
+Use a Settings user with Billing access in the THB company. The addon enables this workflow only in the named Phase 13 database. The earlier lab retains its preview. Choose a manual payment method on a cash or bank journal. Only visible rows with positive amounts are submitted. Confirm the date, partner, journal and allocations before saving.
+
+> เข้าเมนูใบรับเงินสำหรับลูกค้า หรือใบจ่ายเงินสำหรับผู้จำหน่าย เลือกคู่ค้า กรอกจำนวนเงินในช่องครั้งนี้ได้หลายบิลต่อใบ กรองแล้วระบบจะรวมเฉพาะบิลที่แสดงในหน้าตรวจสอบ คอลัมน์ใน Draft คือยอดที่จัดสรรไว้ก่อนหน้า ยังไม่ใช่การชำระหนี้จริง
+
+| Note / หมายเหตุ | Journal / สมุดรายวัน | Allocation / แบ่งยอด | THB |
+| --- | --- | --- | ---: |
+| P13-R1 | Bank | IV0000002 · 10,000.25 + IV0000005 · 2,000.00 | 12,000.25 |
+| P13-R2 | Cash | IV0000002 · 15,679.75 | 15,679.75 |
+| P13-P1 | Bank | HP0000001 · 18,000.00 + RR0000002 · 3,276.10 | 21,276.10 |
+| P13-P2 | Cash | RR0000002 · 3,999.90 | 3,999.90 |
+
+Open **ประวัติรับ–จ่าย** to search by note, partner, receipt/payment reference or source bill. Open a row to see each amount and follow the bill reference. The draft amounts are stored on account.payment and express.payment.allocation. Allocation records have no direct user ACL. The bridge limits both ends of the lookup to accessible records. Odoo may warn about the missing direct ACL at installation.
+
+> ข้อมูลเก็บถาวรในฐานทดลอง เปิดดูได้หลังโหลดหน้าใหม่ ระบบกันการจัดสรรเกินยอดสุทธิหลังลดหนี้และกันคำขอซ้ำ ใบที่สร้างผ่านหน้าจอนี้คงสถานะ Draft ยังไม่รองรับแก้ไข ยกเลิก ผ่านรายการ กระทบยอดหนี้ หรือโอนเงินจริง
+
+Run check_payments(page) from verify_payment.py once on a fresh authenticated Phase 13 Desktop session. It leaves four draft payments. For readback run the following in Odoo shell from the repository root. Additional save attempts are rolled back.
+
+~~~python
+exec(open("verify_payment.py", encoding="utf-8").read())
+check_payment_records(env)
+~~~

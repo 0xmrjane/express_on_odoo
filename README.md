@@ -115,6 +115,14 @@ Open **แผนรับเงิน** or **แผนจ่ายเงิน**
 
 These figures describe drafts only. They do not show posted receivables, payables or payment history. [Phase 12 lab checks / วิธีตรวจยอด](docs/lab.md#planning)
 
+## Draft receipts & payments / ใบรับเงินและใบจ่ายเงินฉบับร่าง
+
+The optional [express_payment_draft](addons/express_payment_draft) addon saves native Odoo payment drafts in the Phase 13 lab. Allocate one payment across several bills from a single partner, or split one bill across several payments. Search the history by payment number, source reference, partner or note.
+
+> เลือก **ใบรับเงิน** หรือ **ใบจ่ายเงิน** กรอกยอดที่ต้องการจัดสรรให้บิลของคู่ค้ารายเดียวกัน ตรวจรายการและเลือกสมุดรายวันเงินสดหรือธนาคาร แล้วกด **บันทึกฉบับร่าง** เปิด **ประวัติรับ–จ่าย** เพื่อดูยอดแยกรายบิลและกลับไปดูเอกสารต้นทาง
+
+Saved amounts reduce the amount available for another draft. They do not settle invoices, move money or create journal entries. [Setup and sample allocations / การติดตั้งและตัวอย่าง](docs/lab.md#draft-payments)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -133,6 +141,7 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Partial returns / คืนบางส่วน | ใบลดหนี้ร่าง 3 ใบ · ตรวจยอดรายบรรทัดและคงเหลือ 50 คู่ | [verify_credits.py](verify_credits.py) |
 | Credit cancellation / ยกเลิกใบลดหนี้ | ย้อน 3 ใบ · ตรวจ 50 คู่สินค้าและคลัง · ทดสอบออกใหม่สลับลำดับ | [verify_void.py](verify_void.py) |
 | Draft planning / แผนรับ–จ่าย | ตรวจเอกสาร 20 ใบ ทั้งก่อนและหลังยกเลิกใบลดหนี้ | [verify_plan.py](verify_plan.py) |
+| Payment drafts / ใบรับ–จ่าย | 4 Draft · 6 รายการจัดสรร · เปิดประวัติหลังโหลดหน้าใหม่ | [verify_payment.py](verify_payment.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 
@@ -142,6 +151,6 @@ The lab assumes one company and a specific sample dataset. Only master data supp
 
 ## License / สัญญาอนุญาต
 
-All three Odoo addons declare **LGPL-3** in their manifests.
+All four Odoo addons declare **LGPL-3** in their manifests.
 
-> โมดูล Odoo ทั้งสามตัวระบุสัญญาอนุญาต **LGPL-3** ในไฟล์ manifest
+> โมดูล Odoo ทั้งสี่ตัวระบุสัญญาอนุญาต **LGPL-3** ในไฟล์ manifest
