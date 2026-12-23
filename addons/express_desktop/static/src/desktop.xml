@@ -4,7 +4,7 @@
  <aside>
   <button class="brand" title="ย่อหรือขยายเมนู" t-on-click="() => state.compact = !state.compact"><i class="fa fa-bars"/><span>Express Desktop</span></button>
   <t t-foreach="Object.keys(menu)" t-as="k" t-key="k">
-   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'incoming'">จำลองกระแสเงิน</small><small t-if="k === 'cancelled'">ประวัติ</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
+   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'incoming'" t-esc="state.data.vouchers ? 'รับและจ่ายเงิน' : 'จำลองกระแสเงิน'"/><small t-if="k === 'cancelled'">ประวัติ</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
    <button t-att-title="menu[k][0]" t-att-class="{sel:tab.kind===k}" t-on-click="() => this.open(k)"><i t-att-class="'fa fa-'+menu[k][1]"/><span t-esc="menu[k][0]"/></button>
   </t>
   <footer><i class="fa fa-database"/> <span t-esc="state.data.company"/></footer>
@@ -48,6 +48,29 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="tab.kind==='vouchers'" class="voucher-history">
+    <t t-if="!tab.id">
+     <div class="tools"><input type="search" t-model="tab.q" placeholder="เลขใบรับจ่าย บิล คู่ค้า หรือหมายเหตุ"/>
+      <select t-model="tab.direction"><option value="">ทั้งรับและจ่าย</option><option value="inbound">ใบรับเงิน</option><option value="outbound">ใบจ่ายเงิน</option></select></div>
+     <table><thead><tr><th>เลขที่</th><th>ประเภท</th><th>วันที่</th><th>คู่ค้า</th><th>บิล</th><th>สถานะ</th><th>ยอดรวม</th></tr></thead>
+      <tbody><tr t-foreach="rows" t-as="v" t-key="v.id" t-on-click="() => this.open('vouchers',v)">
+       <td><button t-esc="v.code"/></td><td t-esc="v.direction==='inbound'?'รับเงิน':'จ่ายเงิน'"/><td t-esc="v.date"/><td t-esc="v.name"/>
+       <td t-esc="v.allocations.length"/><td><em>Draft</em></td><td t-esc="money(v.amount)"/>
+      </tr></tbody>
+     </table><p t-if="!rows.length">ไม่พบใบรับหรือจ่ายเงิน</p>
+    </t>
+    <t t-else="" t-foreach="rows" t-as="v" t-key="v.id">
+     <h4><t t-esc="v.direction==='inbound'?'ใบรับเงิน':'ใบจ่ายเงิน'"/> · <t t-esc="v.name"/> <em>Draft</em></h4>
+     <div class="facts"><div><small>วันที่</small><b t-esc="v.date"/></div><div><small>สมุดรายวัน</small><b t-esc="v.journal"/></div><div><small>ผู้สร้าง</small><b t-esc="v.author"/></div><div><small>รวม (บาท)</small><b t-esc="money(v.amount)"/></div></div>
+     <table><thead><tr><th>บิลต้นทาง</th><th>ยอดจัดสรรในใบนี้</th></tr></thead>
+      <tbody><tr t-foreach="v.allocations" t-as="a" t-key="a.id">
+       <td><button t-on-click="() => this.open(v.direction==='inbound'?'sales':'bills',a)" t-esc="a.code"/></td><td t-esc="money(a.amount)"/>
+      </tr></tbody>
+     </table>
+     <p t-if="v.note" t-esc="v.note"/>
+     <p class="notice">ใบนี้เป็นฉบับร่าง ยังไม่ลงบัญชี ไม่ตัดยอดหนี้ และไม่มีการโอนเงิน</p>
+    </t>
+   </article>
    <t t-elif="planning">
     <t t-set="preview" t-value="plan"/>
     <article class="plan">
@@ -59,19 +82,22 @@
       <select aria-label="กำหนดชำระ" t-model="tab.period"><option value="">ทุกกำหนดชำระ</option>
        <option t-foreach="Object.keys(periods)" t-as="k" t-key="k" t-att-value="k" t-esc="periods[k]"/>
       </select>
-      <button class="refresh" t-on-click="clearPlan">ล้างยอดจำลองทั้งแท็บ</button>
+      <button class="refresh" t-on-click="clearPlan">ล้างยอดที่กรอก</button>
+      <button t-if="state.data.vouchers" class="primary prepare-voucher" t-att-disabled="!preview.ready or state.busy" t-on-click="prepareVoucher" t-esc="tab.kind==='incoming'?'สร้างใบรับเงิน':'สร้างใบจ่ายเงิน'"/>
      </div>
-     <p class="notice">คำนวณจาก Draft ณ <t t-esc="state.data.today"/> · รวมเฉพาะแถวที่แสดง · ไม่มีการบันทึกบัญชีหรือโอนเงิน ปิดแท็บแล้วล้างยอดจำลอง</p>
+     <p class="neg" t-if="state.data.vouchers and preview.mixed">เลือกบิลของคู่ค้ารายเดียวต่อหนึ่งใบ</p>
+     <p class="notice" t-if="state.data.vouchers">กรอกยอดหนึ่งหรือหลายบิลของคู่ค้ารายเดียว · รวมเฉพาะแถวที่แสดง · หักยอดที่จัดสรรไว้ใน Draft ก่อนหน้าแล้ว</p>
+     <p class="notice" t-else="">คำนวณจาก Draft ณ <t t-esc="state.data.today"/> · รวมเฉพาะแถวที่แสดง · ไม่มีการบันทึกบัญชีหรือโอนเงิน ปิดแท็บแล้วล้างยอดจำลอง</p>
      <div class="facts">
-      <div t-foreach="['ลดหนี้','สุทธิหลังลดหนี้',tab.kind==='incoming'?'จำลองรับ':'จำลองจ่าย','คงเหลือจำลอง']" t-as="label" t-key="label">
+      <div t-foreach="state.data.vouchers ? ['ลดหนี้','ยังไม่จัดสรร','จัดสรรครั้งนี้','เหลือจัดสรร'] : ['ลดหนี้','สุทธิหลังลดหนี้',tab.kind==='incoming'?'จำลองรับ':'จำลองจ่าย','คงเหลือจำลอง']" t-as="label" t-key="label">
        <small t-esc="label"/><b t-esc="preview.totals[label_index]"/>
       </div>
      </div>
-     <table><thead><tr><th>เอกสาร</th><th>คู่ค้า</th><th>ครบกำหนด</th><th>ยอดเดิม</th><th>ลดหนี้</th><th>สุทธิ</th><th>ยอดจำลอง</th><th>คงเหลือ</th></tr></thead>
+     <table><thead><tr><th>เอกสาร</th><th>คู่ค้า</th><th>ครบกำหนด</th><th>ยอดเดิม</th><th>ลดหนี้</th><th t-if="state.data.vouchers">ใน Draft</th><th t-esc="state.data.vouchers?'ยังไม่จัดสรร':'สุทธิ'"/><th t-esc="state.data.vouchers?'ครั้งนี้':'ยอดจำลอง'"/><th>คงเหลือ</th></tr></thead>
       <tbody><tr t-foreach="preview.rows" t-as="r" t-key="r.doc.id">
        <td><button t-on-click="() => this.open(r.kind,r.doc)" t-esc="r.doc.code"/></td><td t-esc="r.doc.name"/>
        <td><t t-esc="r.doc.due || '-'"/><small t-att-class="{neg:r.bucket==='late' and r.net gt 0}" t-esc="periods[r.bucket]"/></td>
-       <td t-esc="money(r.doc.amount)"/><td t-esc="money(r.credit/100)"/><td t-esc="money(r.net/100)"/>
+       <td t-esc="money(r.doc.amount)"/><td t-esc="money(r.credit/100)"/><td t-if="state.data.vouchers" t-esc="money(r.doc.reserved || 0)"/><td t-esc="money(r.net/100)"/>
        <td><input type="text" inputmode="decimal" placeholder="0.00" t-att-aria-label="r.doc.code" t-att-value="r.input" t-on-input="ev => tab.plan[r.doc.id]=ev.target.value"/>
         <small class="neg" t-if="r.invalid">ตรวจยอด · ไม่รวมค่าที่กรอก</small></td>
        <td t-esc="money(r.left/100)"/>
@@ -244,6 +270,28 @@
      <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
      <div class="tools"><button type="button" t-on-click="() => state.voidCredit=null">กลับ</button>
       <button type="submit" class="primary" t-att-disabled="!v.reason.trim()">ยืนยันยกเลิกและย้อนสต็อก</button></div>
+    </fieldset>
+   </form>
+  </div>
+  <div class="draft-shade" t-if="state.voucher">
+   <t t-set="v" t-value="state.voucher"/>
+   <form role="dialog" aria-modal="true" aria-label="ตรวจใบรับจ่าย" t-on-submit.prevent="saveVoucher">
+    <fieldset t-att-disabled="state.busy">
+     <h4><t t-esc="v.direction==='inbound'?'สร้างใบรับเงิน':'สร้างใบจ่ายเงิน'"/> · <t t-esc="v.rows[0].doc.name"/> <em>Draft</em></h4>
+     <div class="entry">
+      <label>วันที่<input name="day" type="date" required="required" t-model="v.day"/></label>
+      <label>สมุดรายวัน<select name="method" required="required" t-model="v.method"><option value="">เลือกบัญชีเงินสดหรือธนาคาร</option>
+       <option t-foreach="state.data.methods.filter(m=>m.direction===v.direction)" t-as="m" t-key="m.id" t-att-value="m.id" t-esc="m.name"/>
+      </select></label>
+      <label style="grid-column:span 2">หมายเหตุ<input name="note" maxlength="200" t-model="v.note"/></label>
+     </div>
+     <table><thead><tr><th>บิล</th><th>ยังไม่จัดสรร</th><th>จัดสรรครั้งนี้</th><th>เหลือจัดสรร</th></tr></thead>
+      <tbody><tr t-foreach="v.rows" t-as="r" t-key="r.doc.id"><td t-esc="r.doc.code"/><td t-esc="money(r.net/100)"/><td t-esc="money(r.applied/100)"/><td t-esc="money(r.left/100)"/></tr></tbody>
+     </table>
+     <p class="notice">บันทึกเฉพาะบิลที่แสดง · ไม่มีการโอนเงินจริงหรือลงบัญชี</p>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.voucher=null">กลับ</button>
+      <b t-esc="money(v.total/100)+' บาท'"/><button type="submit" class="primary">บันทึกฉบับร่าง</button></div>
     </fieldset>
    </form>
   </div>

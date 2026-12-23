@@ -13,7 +13,7 @@ export function planRows(data, tab) {
     const today = data.today;
     return data[kind].map(doc => {
         const credit = creditCents(data, doc);
-        const net = cents(doc.amount) - credit;
+        const net = cents(doc.amount) - credit - cents(doc.reserved || 0);
         const input = tab.plan[doc.id] || "";
         const proposed = cents(Number(input));
         const invalid = net < 0 || (input !== "" &&

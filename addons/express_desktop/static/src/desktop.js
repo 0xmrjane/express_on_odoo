@@ -47,11 +47,43 @@ class Desktop extends Component {
         const rows = planRows(this.state.data, this.tab);
         const totals = ["credit","net","applied","left"].map(key =>
             this.money(rows.reduce((sum,r) => sum + r[key], 0) / 100));
-        return {rows, totals};
+        const partners = new Set(rows.filter(r=>r.applied>0).map(r=>r.doc.partner));
+        return {rows, totals, mixed:partners.size>1, ready:partners.size===1 && !rows.some(r=>r.invalid)};
     }
     get parties() {
         const docs = this.state.data[this.tab.kind === "incoming" ? "sales" : "bills"];
         return Array.from(new Map(docs.map(d => [d.partner, d.name])), ([id,name]) => ({id,name}));
+    }
+    prepareVoucher() {
+        const tab = this.tab;
+        const rows = this.plan.rows.filter(r => r.applied > 0);
+        const direction = tab.kind === "incoming" ? "inbound" : "outbound";
+        this.state.error = "";
+        this.state.voucher = {
+            rows, direction, day:this.state.data.today, note:"", method:"",
+            token:crypto.randomUUID(), total:rows.reduce((n,r)=>n+r.applied,0),
+        };
+    }
+    async saveVoucher() {
+        if (this.state.busy) return;
+        const v = this.state.voucher;
+        this.state.error = "";
+        this.state.busy = true;
+        try {
+            const parts = v.rows.map(r => ({
+                id:r.doc.id, cents:r.applied, available:r.net, version:r.doc.version,
+            }));
+            const id = await this.orm.call("express.bridge", "desktop_payment",
+                [v.token, v.direction, Number(v.method), v.day, v.note, parts]);
+            for (const r of v.rows) delete this.tab.plan[r.doc.id];
+            this.state.voucher = null;
+            await this.reload();
+            const row = this.state.data.vouchers.find(p => p.id === id);
+            if (row) this.open("vouchers", row);
+        } catch (e) {
+            if (!this.state.voucher) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
     }
     clearPlan() { this.tab.plan = {}; }
     async voidCredit() {
@@ -167,6 +199,11 @@ class Desktop extends Component {
         this.state.busy = true;
         try {
             this.state.data = await this.orm.call("express.bridge", "desktop_data", []);
+            if (this.state.data.vouchers) {
+                this.menu.incoming[0] = "ใบรับเงิน";
+                this.menu.outgoing[0] = "ใบจ่ายเงิน";
+                this.menu.vouchers = ["ประวัติรับ–จ่าย", "history"];
+            }
             this.state.time = new Date().toLocaleTimeString("th-TH");
         } finally { this.state.busy = false; }
     }
@@ -175,7 +212,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                q:"", period:"", party:"", plan:{}, loc:"", negative:false});
+                q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;
     }
@@ -192,6 +229,12 @@ class Desktop extends Component {
     }
     get rows() {
         const t = this.tab;
+        if (t.kind === "vouchers") {
+            return this.state.data.vouchers.filter(v => t.id ? v.id === t.id :
+                (!t.direction || v.direction === t.direction) &&
+                [v.code,v.name,v.note,...v.allocations.map(a=>a.code)].some(s =>
+                    s.toLowerCase().includes(t.q.trim().toLowerCase())));
+        }
         return this.state.data[t.kind].filter(r => t.id ? r.id === t.id :
             (!t.loc || r.loc === t.loc) && (!t.negative || r.qty < 0) &&
             this.columns.some(k => String(r[k]).toLowerCase().includes(t.q.trim().toLowerCase())));
