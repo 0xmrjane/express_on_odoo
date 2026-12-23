@@ -34,7 +34,7 @@ class Register(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _phase18(self):
-        return self.env.cr.dbname in ("express_bridge_lab_p18", "express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22") and self._statement_access()
+        return self.env.cr.dbname in ("express_bridge_lab_p18", "express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23") and self._statement_access()
 
     def _guard_tax(self):
         if not self._phase18():

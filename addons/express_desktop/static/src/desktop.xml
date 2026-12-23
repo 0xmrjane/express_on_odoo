@@ -112,9 +112,31 @@
      </form>
     </section>
     <p class="neg" t-if="tab.error" t-esc="tab.error"/>
-    <div class="bank-review" t-if="state.data.bankGroups and maker">
+    <section class="bank-review partial-review" t-if="tab.partial and maker">
+     <t t-set="p" t-value="tab.partial"/>
+     <t t-set="tot" t-value="partialTotals"/>
+     <strong>ย้อนบางส่วน · <t t-esc="p.row.bank"/></strong> เลือกแถวที่จะเปิดใหม่ทั้งสองฝั่ง ยอดต้องตรงกันและเหลือรายการในกลุ่ม
+     <div class="partial-columns">
+      <div t-foreach="[true,false]" t-as="side" t-key="side">
+       <b t-esc="side?'Statement':'บัญชี'"/>
+       <label t-foreach="p.row.parts.filter(x => x.imported === side)" t-as="part" t-key="part.id">
+        <input type="checkbox" t-att-checked="p.selected.includes(part.id)" t-on-change="() => this.togglePartial(part.id)"/>
+        <span t-esc="part.day"/> <span t-esc="part.ref"/> <b t-esc="money(part.cents/100)"/>
+       </label>
+      </div>
+     </div>
+     <div class="tools">
+      <span>Statement <b t-esc="money(tot.bank/100)"/></span>
+      <span>บัญชี <b t-esc="money(tot.books/100)"/></span>
+      <span>ผลต่าง <b t-esc="money((tot.bank-tot.books)/100)"/></span>
+      <span t-if="tot.valid">คงไว้ <b t-esc="money(tot.keep/100)"/></span>
+      <button class="primary" t-att-disabled="state.busy or !tot.valid" t-on-click="sendPartial">ส่งย้อนบางส่วน</button>
+      <button t-on-click="() => this.tab.partial=null">ยกเลิก</button>
+     </div>
+    </section>
+    <div class="bank-review" t-if="state.data.bankGroups and maker and !tab.partial">
      <t t-set="g" t-value="reconciliation"/>
-     <strong>จับคู่หลายรายการ</strong> · เลือก Statement และรายการบัญชีในธนาคารเดียวกัน ทิศทางเดียวกัน โดยให้ฝั่งหนึ่งมี 1 รายการ
+     <strong>จับคู่หลายรายการ</strong> · เลือก Statement และรายการบัญชีในธนาคารเดียวกัน ทิศทางเดียวกัน <t t-if="state.data.bankMany">เลือกหลายแถวได้ทั้งสองฝั่ง</t><t t-else="">โดยให้ฝั่งหนึ่งมี 1 รายการ</t>
      <div class="tools">
       <span>Statement (<t t-esc="g.bank"/>) <b t-esc="money(g.incoming/100)"/></span>
       <span>บัญชี (<t t-esc="g.books"/>) <b t-esc="money(g.ledger/100)"/></span>
@@ -129,6 +151,7 @@
       <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/><td>
        <span t-if="i.matched" t-esc="i.peer"/>
        <t t-if="state.data.bankGroups and maker">
+        <button t-if="i.parts" t-att-disabled="state.busy" t-on-click="() => this.openPartial(i)">ย้อนบางส่วน</button>
         <button t-if="i.matched" t-att-disabled="state.busy" t-on-click="() => this.sendUndo(i)">ย้อนกระทบยอด</button>
         <label t-else=""><input type="checkbox" t-att-checked="tab.selected.includes(i.id)" t-on-change="() => this.toggleBank(i.id)"/> <t t-esc="i.imported?'Statement':'บัญชี'"/></label>
        </t>

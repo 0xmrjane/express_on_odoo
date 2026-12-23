@@ -2,6 +2,7 @@ from odoo import Command, fields, models
 from odoo.exceptions import UserError
 
 
+P23 = "express_bridge_lab_p23"
 P22 = "express_bridge_lab_p22"
 
 
@@ -22,9 +23,11 @@ class BankWorkflow(models.AbstractModel):
         return self.env["express.bank.group"].search([("company_id", "=", self.env.company.id)])
 
     def _bank_group(self, action, target, values, execute=False):
-        if self.env.cr.dbname != P22:
-            raise UserError("Phase 22 only")
-        undo = action == "unmatch"
+        advanced = self.env.cr.dbname == P23
+        partial = action == "partial_undo"
+        if not advanced and (self.env.cr.dbname != P22 or partial):
+            raise UserError("Unsupported bank operation")
+        undo = action in ("unmatch", "partial_undo")
         ids = values.get("ids")
         if (not isinstance(ids, list) or not 2 <= len(ids) <= 201
                 or any(type(n) is not int for n in ids) or len(set(ids)) != len(ids)):
@@ -32,10 +35,11 @@ class BankWorkflow(models.AbstractModel):
         rows = self._cash_items().filtered(lambda i: i.id in ids)
         bank = rows.filtered("imported")
         books = rows - bank
-        if (len(rows) != len(ids) or len(rows.journal_id) != 1 or min(len(bank), len(books)) != 1
+        if (len(rows) != len(ids) or len(rows.journal_id) != 1 or not bank or not books
+                or (not advanced and min(len(bank), len(books)) != 1)
                 or any(bool(i.statement_id) != undo for i in rows)
                 or len({i.cents > 0 for i in rows}) != 1):
-            raise UserError("ใช้รายการสถานะเดียวกัน บัญชีเดียวกัน ทิศทางเดียวกัน และมีหนึ่งฝั่งเป็นรายการเดียว")
+            raise UserError("ใช้รายการสถานะเดียวกัน บัญชีเดียวกัน ทิศทางเดียวกัน และเลือกให้ครบทั้งสองฝั่ง")
         total = sum(bank.mapped("cents"))
         if not total or total != sum(books.mapped("cents")):
             raise UserError("ยอดสองฝั่งไม่ตรงกัน")
@@ -70,6 +74,26 @@ class BankWorkflow(models.AbstractModel):
         summary = f"{rows.journal_id.code} · {total / 100:,.2f} THB · Statement {describe(bank)} ↔ บัญชี {describe(books)}"
         if undo:
             summary += " · " + ", ".join(bank.statement_id.move_id.mapped("name"))
+        if partial:
+            selected = values.get("selected")
+            if (not group or not isinstance(selected, list) or not 2 <= len(selected) <= len(ids) - 2
+                    or any(type(n) is not int or n not in ids for n in selected)
+                    or len(set(selected)) != len(selected)):
+                raise UserError("เลือกเฉพาะบางรายการภายในกลุ่มเดียวกัน")
+            release = rows.filtered(lambda i: i.id in selected)
+            removed = release & bank
+            released_books = release & books
+            amount = sum(removed.mapped("cents"))
+            if not amount or amount != sum(released_books.mapped("cents")) or amount == total:
+                raise UserError("ยอดที่จะย้อนต้องตรงกันทั้งสองฝั่งและเหลือยอดในกลุ่ม")
+            summary = (f"{rows.journal_id.code} · ย้อน {amount / 100:,.2f} THB · Statement "
+                       f"{describe(removed)} ↔ บัญชี {describe(released_books)} · "
+                       f"คงไว้ {(total - amount) / 100:,.2f} THB · Statement "
+                       f"{describe(bank - removed)} ↔ บัญชี {describe(books - released_books)} · "
+                       f"เอกสารย้อน {', '.join(removed.statement_id.move_id.mapped('name'))} · "
+                       f"เอกสารคงไว้ {', '.join((bank - removed).statement_id.move_id.mapped('name'))}")
+            if execute:
+                return self._reverse_bank(rows, bank, expected, group, release)
         if not execute:
             return summary
         if undo:
@@ -103,7 +127,7 @@ class BankWorkflow(models.AbstractModel):
         self._remember_group(rows, statements)
         return " / ".join(statements.move_id.mapped("name"))
 
-    def _reverse_bank(self, rows, bank, expected, group):
+    def _reverse_bank(self, rows, bank, expected, group, release=None):
         statements = bank.statement_id
         counters = statements.move_id.line_ids.filtered(lambda l: l.account_id == expected.account_id)
         lines = counters | expected
@@ -113,6 +137,23 @@ class BankWorkflow(models.AbstractModel):
             raise UserError("การกระทบยอดเปลี่ยนไป กรุณาตรวจสอบใหม่")
         group = group or self._remember_group(rows, statements)
         lines.remove_move_reconcile()
+        if release:
+            # The original clearing links can cross the chosen subset. Reconcile
+            # the retained entries again without changing their posted moves.
+            keep = rows - release
+            kept_bank = bank & keep
+            kept_books = keep - kept_bank
+            retained = kept_bank.statement_id
+            remaining = kept_books.line_id | counters.filtered(lambda l: l.move_id in retained.move_id)
+            remaining.reconcile()
+            if (not all(l.reconciled for l in remaining)
+                    or not all(st.is_reconciled for st in retained)):
+                raise UserError("ยอดส่วนที่คงไว้ยังปิดไม่ครบ")
+            kept_books.write({"statement_id": retained[0].id})
+            self._remember_group(keep, retained)
+            rows = release
+            bank = bank & rows
+            group.write(dict(items=[Command.set(rows.ids)], originals=[Command.set(bank.statement_id.ids)]))
         reversals = self.env["account.bank.statement.line"]
         for row in bank:
             st = row.statement_id

@@ -277,7 +277,8 @@ class Desktop extends Component {
         const books = selected.filter(i => !i.imported);
         const total = rows => rows.reduce((a,i) => a + Math.round(i.amount * 100), 0);
         const difference = total(bank) - total(books);
-        const valid = selected.length <= 201 && Math.min(bank.length,books.length) === 1 &&
+        const valid = selected.length <= 201 && bank.length > 0 && books.length > 0 &&
+            (this.state.data.bankMany || Math.min(bank.length,books.length) === 1) &&
             difference === 0 && selected.every(i => i.bank === selected[0].bank &&
                 Math.sign(i.amount) === Math.sign(selected[0].amount));
         return {bank:bank.length, books:books.length, incoming:total(bank), ledger:total(books),
@@ -290,6 +291,33 @@ class Desktop extends Component {
     sendGroup() {
         const g = this.reconciliation;
         if (g.valid) return this.review("group", "group:" + Math.min(...g.ids), {ids:g.ids});
+    }
+    openPartial(row) {
+        this.tab.partial = {row, selected:[]};
+        this.tab.inspect = null;
+        this.tab.selected = [];
+        requestAnimationFrame(() => document.querySelector(".treasury .partial-review")?.scrollIntoView({block:"nearest"}));
+    }
+    togglePartial(id) {
+        const p = this.tab.partial;
+        p.selected = p.selected.includes(id) ? p.selected.filter(n => n !== id) : [...p.selected,id];
+    }
+    get partialTotals() {
+        const {row, selected} = this.tab.partial;
+        let bank = 0, books = 0, total = 0;
+        for (const i of row.parts) {
+            if (i.imported) total += i.cents;
+            if (!selected.includes(i.id)) continue;
+            if (i.imported) bank += i.cents;
+            else books += i.cents;
+        }
+        return {bank, books, keep:total-bank, valid:bank !== 0 && bank === books && bank !== total};
+    }
+    sendPartial() {
+        const {row, selected} = this.tab.partial;
+        if (this.partialTotals.valid) {
+            return this.review("partial_undo", row.undoKey, {ids:row.ids, selected:[...selected]});
+        }
     }
     sendUndo(row) {
         const entries = this.rows.filter(i => row.ids.includes(i.id));
@@ -348,7 +376,7 @@ class Desktop extends Component {
     reviewLabel(action) {
         return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
-                group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+                partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
                 rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
     }
@@ -361,7 +389,7 @@ class Desktop extends Component {
             const decision = ["approved","rejected"].includes(action);
             await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
                 decision ? [target, action === "approved", reason] : [action,target,values,reason]);
-            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; }
+            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; this.tab.partial = null; }
             if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
             this.state.posting = null;
             await this.reload();
@@ -541,7 +569,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

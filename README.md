@@ -202,6 +202,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [วิธีใช้ เงื่อนไขการย้อน และผลทดสอบ](docs/phase22.md)
 
+## Phase 23 · Many-to-many reconciliation / จับคู่หลายต่อหลายและย้อนบางส่วน
+
+เลือกได้หลายแถวทั้งฝั่ง Statement และฝั่งบัญชี ส่งย้อนเฉพาะชุดที่ยอดตรงกัน และตรวจเอกสารที่ย้อนกับเอกสารที่คงไว้ผ่านหน้ารออนุมัติและ Audit Log
+
+[วิธีใช้ ขอบเขต และผลทดสอบ Phase 23](docs/phase23.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

@@ -119,3 +119,22 @@
     .tools { flex-wrap: wrap; margin: 8px 0; }
     strong { margin-right: 16px; }
 }
+
+.treasury .partial-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin: 12px 0;
+    max-height: 35vh;
+    overflow: auto;
+    label {
+        display: flex;
+        gap: 8px;
+        padding: 6px;
+        background: white;
+        border-bottom: 1px solid #dce6ed;
+        cursor: pointer;
+        b { margin-left: auto; }
+        &:has(input:checked) { background: #fff1cc; }
+    }
+}
