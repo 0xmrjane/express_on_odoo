@@ -123,6 +123,14 @@ The optional [express_payment_draft](addons/express_payment_draft) addon saves n
 
 Saved amounts reduce the amount available for another draft. They do not settle invoices, move money or create journal entries. [Setup and sample allocations / การติดตั้งและตัวอย่าง](docs/lab.md#draft-payments)
 
+## Edit or cancel payment drafts / แก้ไขและยกเลิกใบรับ–จ่าย
+
+In the Phase 14 lab, open **ประวัติรับ–จ่าย** and select a draft. Change the date, manual journal, note or bill amounts for the same partner. A cancellation releases only that voucher’s allocations. Its original reference, amounts and revision history remain visible.
+
+> เปิด **ประวัติรับ–จ่าย** เลือกใบที่ยังเป็น Draft แล้วกด **แก้ไขฉบับร่าง** หรือ **ยกเลิกใบรับ–จ่าย** ใส่เหตุผลก่อนยืนยัน ดูยอดก่อนและหลังแยกรายบิล พร้อมผู้ดำเนินการและเวลาได้ที่ **ประวัติการแก้ไข**
+
+[Phase 14 examples and checks / ตัวอย่างการคืนยอดและวิธีทดสอบ](docs/lab.md#payment-revisions)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -142,6 +150,7 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Credit cancellation / ยกเลิกใบลดหนี้ | ย้อน 3 ใบ · ตรวจ 50 คู่สินค้าและคลัง · ทดสอบออกใหม่สลับลำดับ | [verify_void.py](verify_void.py) |
 | Draft planning / แผนรับ–จ่าย | ตรวจเอกสาร 20 ใบ ทั้งก่อนและหลังยกเลิกใบลดหนี้ | [verify_plan.py](verify_plan.py) |
 | Payment drafts / ใบรับ–จ่าย | 4 Draft · 6 รายการจัดสรร · เปิดประวัติหลังโหลดหน้าใหม่ | [verify_payment.py](verify_payment.py) |
+| Voucher revisions / แก้ไขและคืนยอด | แก้ไขและยกเลิก 2 ใบ · 4 เหตุการณ์ · ตรวจยอดหลังโหลดใหม่ | [verify_revision.py](verify_revision.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

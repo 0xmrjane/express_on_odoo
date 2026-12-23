@@ -267,7 +267,7 @@ Copy the Phase 12 database and filestore into express_bridge_lab_p13. Use the sa
 python /path/to/odoo-bin -d express_bridge_lab_p13 -i express_payment_draft --stop-after-init --no-http
 ~~~
 
-Use a Settings user with Billing access in the THB company. The addon enables this workflow only in the named Phase 13 database. The earlier lab retains its preview. Choose a manual payment method on a cash or bank journal. Only visible rows with positive amounts are submitted. Confirm the date, partner, journal and allocations before saving.
+Use a Settings user with Billing access in the THB company. The addon enables creation in the Phase 13 and 14 labs. The earlier lab retains its preview. Choose a manual payment method on a cash or bank journal. Only visible rows with positive amounts are submitted. Confirm the date, partner, journal and allocations before saving.
 
 > เข้าเมนูใบรับเงินสำหรับลูกค้า หรือใบจ่ายเงินสำหรับผู้จำหน่าย เลือกคู่ค้า กรอกจำนวนเงินในช่องครั้งนี้ได้หลายบิลต่อใบ กรองแล้วระบบจะรวมเฉพาะบิลที่แสดงในหน้าตรวจสอบ คอลัมน์ใน Draft คือยอดที่จัดสรรไว้ก่อนหน้า ยังไม่ใช่การชำระหนี้จริง
 
@@ -280,11 +280,43 @@ Use a Settings user with Billing access in the THB company. The addon enables th
 
 Open **ประวัติรับ–จ่าย** to search by note, partner, receipt/payment reference or source bill. Open a row to see each amount and follow the bill reference. The draft amounts are stored on account.payment and express.payment.allocation. Allocation records have no direct user ACL. The bridge limits both ends of the lookup to accessible records. Odoo may warn about the missing direct ACL at installation.
 
-> ข้อมูลเก็บถาวรในฐานทดลอง เปิดดูได้หลังโหลดหน้าใหม่ ระบบกันการจัดสรรเกินยอดสุทธิหลังลดหนี้และกันคำขอซ้ำ ใบที่สร้างผ่านหน้าจอนี้คงสถานะ Draft ยังไม่รองรับแก้ไข ยกเลิก ผ่านรายการ กระทบยอดหนี้ หรือโอนเงินจริง
+> ข้อมูลเก็บถาวรในฐานทดลอง เปิดดูได้หลังโหลดหน้าใหม่ ระบบกันการจัดสรรเกินยอดสุทธิหลังลดหนี้และกันคำขอซ้ำ ใบที่สร้างผ่านหน้าจอนี้คงสถานะ Draft ในฐาน Phase 13 ยังแก้ไขหรือยกเลิกไม่ได้ ดู Phase 14 สำหรับขั้นตอนดังกล่าว ไม่มีการผ่านรายการ กระทบยอดหนี้ หรือโอนเงินจริง
 
 Run check_payments(page) from verify_payment.py once on a fresh authenticated Phase 13 Desktop session. It leaves four draft payments. For readback run the following in Odoo shell from the repository root. Additional save attempts are rolled back.
 
 ~~~python
 exec(open("verify_payment.py", encoding="utf-8").read())
 check_payment_records(env)
+~~~
+
+<a id="payment-revisions"></a>
+## Phase 14 | Edit and cancel payment drafts / แก้ไขและยกเลิกใบรับ–จ่าย
+
+Copy the completed Phase 13 database and filestore into express_bridge_lab_p14. Keep the same isolated Odoo settings and update both addons before restarting. Use the Settings and Billing permissions from Phase 13.
+
+~~~sh
+python /path/to/odoo-bin -d express_bridge_lab_p14 -u express_desktop,express_payment_draft --stop-after-init --no-http
+~~~
+
+Open **ประวัติรับ–จ่าย** and select a draft. Keep the original partner, direction and reference. Set a line to zero to remove it or allocate a positive amount to another bill for that partner. At least one positive allocation must remain after an edit. Each edit or cancellation requires a reason. An outdated form is rejected. Refresh and review the latest history before trying again.
+
+> ระบบคำนวณเพดานต่อบิลจากยอดหลังลดหนี้ หักเฉพาะยอดที่ใบอื่นจองไว้ เมื่อยกเลิกแล้วใบจะยังอยู่ในประวัติพร้อมยอดเดิม แต่จะไม่จองยอดอีกและแก้ไขซ้ำไม่ได้ ยอดที่คืนคือยอดที่นำไปจัดสรรใหม่ได้ ไม่มีการคืนเงินจริงหรือกลับรายการบัญชี
+
+| Bill / บิล | Available before / ก่อนแก้ | After edit / หลังแก้ | After cancellation / หลังยกเลิก |
+| --- | ---: | ---: | ---: |
+| IV0000002 | 0.00 | 2,000.25 | 10,000.25 |
+| IV0000005 | 30,902.50 | 30,702.50 | 32,902.50 |
+| HP0000001 | 35,928.00 | 38,928.00 | 53,928.00 |
+| RR0000002 | 0.00 | 3,276.10 | 3,276.10 |
+| HP0000002 | 14,637.60 | 13,436.85 | 14,637.60 |
+
+RR0000002 was removed during the edit. Cancelling the voucher must not release that amount a second time. Other drafts still allocate 15,679.75 to IV0000002 and 3,999.90 to RR0000002. Expand each event to compare the payment date, journal, note and allocations. The history records the actor, timestamp and reason. No posted payment or journal entry is supported by this editor.
+
+> ตัวอย่าง RR0000002 ถูกนำออกตอนแก้ไขแล้ว จึงไม่คืนยอดเพิ่มตอนยกเลิก เปิดประวัติแต่ละเหตุการณ์เพื่อดูว่าบิลใดเพิ่ม ลด หรือนำออก ค้นหาด้วยเลขบิลเดิมหรือเหตุผลได้ด้วย
+
+Run check_revisions(page) from verify_revision.py once on the unchanged four-voucher sample. It edits and cancels RC-000002 and PV-000004, then reloads the browser to verify both histories. In an Odoo shell at the repository root run the readback below. Additional probes use savepoints.
+
+~~~python
+exec(open("verify_revision.py", encoding="utf-8").read())
+check_revision_records(env)
 ~~~
