@@ -48,6 +48,32 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="statement" class="financial statement">
+    <div class="tools">
+     <label t-if="tab.kind!=='position' and tab.kind!=='cert'">จาก <input type="date" t-model="tab.start"/></label>
+     <label t-if="tab.kind!=='cert'">ถึง <input type="date" t-model="tab.end"/></label>
+     <button class="refresh" t-att-disabled="state.busy" t-on-click="() => this.loadStatement()">แสดงรายงาน</button>
+     <button class="primary" t-att-disabled="state.busy" t-on-click="() => this.loadStatement('pdf')">PDF</button>
+     <button class="primary" t-att-disabled="state.busy" t-on-click="() => this.loadStatement('xlsx')">Excel</button>
+    </div>
+    <p t-if="tab.error" class="neg" t-esc="tab.error"/>
+    <h4 t-esc="statement.title"/>
+    <p class="notice"><b t-esc="statement.period"/> · <t t-esc="statement.note"/></p>
+    <div class="tools" t-if="tab.kind==='cert' and statement.options.length">
+     <select aria-label="รายการหักภาษี" t-att-disabled="state.busy" t-on-change="ev => {this.tab.choice=ev.target.value; this.tab.details={}; this.loadStatement();}">
+      <option t-foreach="statement.options" t-as="a" t-key="a[0]" t-att-value="a[0]" t-att-selected="statement.choice===a[0]" t-esc="a[1]"/>
+     </select>
+     <label t-foreach="Object.keys(statement.inputs)" t-as="k" t-key="k"><t t-esc="statement.inputs[k]"/>
+      <input t-att-name="k" maxlength="150" t-model="tab.details[k]"/></label>
+     <small>กรอกสำหรับฉบับร่างนี้เท่านั้น แล้วกดแสดงรายงาน · ข้อมูลเพิ่มเติมจะไม่บันทึกลงบัญชี</small>
+    </div>
+    <p t-if="!rows.length">ไม่พบรายการในช่วงที่เลือก</p>
+    <table t-else=""><thead><tr><th t-foreach="statement.columns" t-as="h" t-key="h" t-esc="h"/></tr></thead>
+     <tbody><tr t-foreach="rows" t-as="r" t-key="r_index">
+      <td t-foreach="r" t-as="v" t-key="v_index" t-att-class="{amount:typeof v === 'number'}" t-esc="typeof v === 'number' ? money(v) : v"/>
+     </tr></tbody>
+    </table>
+   </article>
    <article t-elif="['journal','general','trial'].includes(tab.kind)" class="financial">
     <t t-set="f" t-value="report"/>
     <div class="tools">

@@ -239,6 +239,31 @@ class Desktop extends Component {
         } finally { this.state.busy = false; }
     }
 
+    get statement() {
+        return this.tab.sheet || this.state.data.statements?.[this.tab.kind];
+    }
+    async loadStatement(fmt="") {
+        if (this.state.busy) return;
+        const t = this.tab;
+        this.state.busy = true;
+        t.error = "";
+        try {
+            const args = [t.kind, t.start, t.end, t.choice, t.details];
+            t.sheet = await this.orm.call("express.bridge", "desktop_statement", args);
+            if (t.kind === "cert") t.choice = t.sheet.choice || "";
+            if (!fmt) return;
+            const data = await this.orm.call("express.bridge", "desktop_statement", [...args, fmt]);
+            const link = document.createElement("a");
+            const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+            link.href = URL.createObjectURL(new Blob([bytes], {type:fmt === "pdf" ? "application/pdf" :
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+            link.download = "Express-" + t.kind + "." + fmt;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        } catch (e) {
+            t.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
+    }
     get report() {
         const t = this.tab;
         const all = this.state.data.entries;
@@ -314,6 +339,20 @@ class Desktop extends Component {
             if (this.state.data.entries) Object.assign(this.menu, {
                 journal:["สมุดรายวัน","list-alt"], general:["บัญชีแยกประเภท","book"], trial:["งบทดลอง","balance-scale"],
             });
+            if (this.state.data.statements) {
+                Object.assign(this.menu, {
+                    profit:["งบกำไรขาดทุน","line-chart"], position:["งบแสดงฐานะการเงิน","bank"],
+                    vatin:["รายงานภาษีซื้อ","arrow-down"], vatout:["รายงานภาษีขาย","arrow-up"],
+                    cert:["50 ทวิ","file-text-o"],
+                });
+                for (const t of this.state.tabs) {
+                    if (t.sheet) {
+                        t.sheet = null;
+                        t.start = t.end = t.choice = t.error = "";
+                        t.details = {};
+                    }
+                }
+            }
             this.state.time = new Date().toLocaleTimeString("th-TH");
         } finally { this.state.busy = false; }
     }
@@ -322,7 +361,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                start:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
+                sheet:null, details:{}, choice:"", error:"", start:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;
     }
@@ -339,6 +378,7 @@ class Desktop extends Component {
     }
     get rows() {
         const t = this.tab;
+        if (this.statement) return this.statement.rows;
         if (["journal","general","trial"].includes(t.kind)) return this.report.rows;
         if (t.kind === "ledger") {
             return this.state.data.ledger.filter(r => [r.code,r.name,r.number,this.ledgerLabel(r.kind)]

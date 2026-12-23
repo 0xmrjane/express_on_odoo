@@ -95,3 +95,11 @@
     td {font-variant-numeric: tabular-nums;}
     tfoot td {position: sticky; bottom: 0; background: #e4f4f1; color: #154942; font-weight: 700;}
 }
+
+.edesk .statement {
+    .tools label {display:flex; flex-direction:column; gap:4px; color:#536980;}
+    .tools input {min-width:155px;}
+    .amount {text-align:right;}
+    tbody tr:last-child td {background:#def3ef; color:#095e57; font-weight:700;}
+    td {white-space:normal; overflow-wrap:anywhere;}
+}
