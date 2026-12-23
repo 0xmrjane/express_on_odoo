@@ -4,7 +4,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
-LAB = "express_bridge_lab_p19"
+LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20")
 
 
 class Approval(models.Model):
@@ -39,7 +39,7 @@ class Workflow(models.AbstractModel):
 
     def _roles(self):
         user = self.env.user
-        if self.env.cr.dbname != LAB or not user.has_group("base.group_user"):
+        if self.env.cr.dbname not in LAB or not user.has_group("base.group_user"):
             raise AccessError("Phase 19 internal access required")
         roles = [r for r in ("maker", "checker", "reader")
                  if user.has_group("express_payment_draft.group_" + r)]
@@ -57,13 +57,13 @@ class Workflow(models.AbstractModel):
 
     @api.model
     def desktop_statement(self, *args, **kwargs):
-        if self.env.cr.dbname == LAB and not self.env.su:
+        if self.env.cr.dbname in LAB and not self.env.su:
             return super(Workflow, self._service()).desktop_statement(*args, **kwargs)
         return super().desktop_statement(*args, **kwargs)
 
     @api.model
     def desktop_data(self):
-        if self.env.cr.dbname != LAB:
+        if self.env.cr.dbname not in LAB:
             return super().desktop_data()
         service = self._service()
         data = super(Workflow, service).desktop_data()
@@ -73,7 +73,7 @@ class Workflow(models.AbstractModel):
         data["roles"] = self._roles()
         data["lockDate"] = env.company.fiscalyear_lock_date
         data["queue"] = [dict(id=r.id, action=r.action, summary=r.summary, reason=r.reason,
-                              maker=r.maker_id.name, own=r.maker_id.id == self.env.uid,
+                              items=r.payload.get("rows", []) if r.action == "statement" else [], maker=r.maker_id.name, own=r.maker_id.id == self.env.uid,
                               time=r.create_date) for r in pending]
         events = env["express.review.event"].search([("request_id.company_id", "=", env.company.id)])
         data["audit"] = [dict(id=e.id, request=e.request_id.id, action=e.request_id.action,
@@ -84,7 +84,7 @@ class Workflow(models.AbstractModel):
         return data
 
     def _controlled(self):
-        if self.env.cr.dbname == LAB and not self.env.su:
+        if self.env.cr.dbname in LAB and not self.env.su:
             raise AccessError("Submit a request for independent approval")
 
     @api.model

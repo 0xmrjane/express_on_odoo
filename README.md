@@ -184,6 +184,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [Role setup and lab results / กำหนดสิทธิ์และผลทดสอบ](docs/phase19.md)
 
+## Phase 20 · Cash and banks / เงินสดและธนาคาร
+
+ใน Express Desktop ผู้ขอทำรายการเงินสดย่อย รับชำระ จ่ายชำระ หรือโอนระหว่างธนาคาร ผู้อนุมัติตรวจรายการก่อนลงบัญชีและกระทบยอด ดูยอดตามช่วงวันที่ได้ใน **กระแสเงินสด**
+
+[Statement format and lab results / รูปแบบไฟล์และผลทดสอบ](docs/phase20.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

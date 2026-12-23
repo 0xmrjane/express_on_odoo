@@ -49,6 +49,54 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="tab.kind==='cashbook'" class="financial treasury">
+    <div class="facts"><div t-foreach="rows" t-as="j" t-key="j.code"><small><t t-esc="j.code"/> · <t t-esc="j.name"/></small><b t-esc="money(j.balance)"/></div></div>
+    <p class="notice">ยอดตามบัญชี · ธนาคารแสดงยอดหลังจับคู่ Statement · ฐานทดลอง ไม่มีการสั่งโอนเงินจริง</p>
+    <form t-if="maker" class="tools" t-on-submit.prevent="submitCash">
+     <label>รายการ<select name="op" t-model="tab.op" t-on-change="() => this.tab.bill=''">
+      <option t-foreach="['fund','expense','return_cash','receive','pay','transfer']" t-as="op" t-key="op" t-att-value="op" t-esc="reviewLabel(op)"/>
+     </select></label>
+     <label>วันที่<input name="day" type="date" required="required" t-model="tab.day"/></label>
+     <label>เลขอ้างอิง<input name="ref" maxlength="60" required="required" t-model="tab.ref"/></label>
+     <label t-if="['receive','pay','transfer'].includes(tab.op)">ธนาคาร<select name="bank" t-model="tab.bank"><option>BNK1</option><option>BNK2</option></select></label>
+     <b t-if="tab.op==='transfer'">โอนไป <t t-esc="tab.bank==='BNK1'?'BNK2':'BNK1'"/></b>
+     <label t-if="['receive','pay'].includes(tab.op)">บิลค้างชำระ<select name="bill" required="required" t-model="tab.bill">
+      <option value="">เลือกบิล</option>
+      <t t-foreach="state.data.ledger" t-as="b" t-key="b.key">
+       <option t-if="b.balance and b.kind===(tab.op==='receive'?'out_invoice':'in_invoice')" t-att-value="b.key"><t t-esc="b.code"/> · <t t-esc="b.name"/> · <t t-esc="money(b.balance)"/></option>
+      </t></select></label>
+     <label>บาท<input name="amount" type="number" step=".01" min=".01" required="required" t-model="tab.amount"/></label>
+     <button class="primary" type="submit" t-att-disabled="state.busy">ส่งคำขอ</button>
+    </form>
+    <p>เติมและคืนเงินสดย่อยผ่าน CSH1 · ค่าใช้จ่ายบัญชี 600000 · ใช้เลขอ้างอิงตรงกับ Statement</p>
+   </article>
+   <article t-elif="tab.kind==='bankItems'" class="financial treasury">
+    <div t-if="maker" class="tools">
+     <select t-model="tab.bank" t-on-change="() => {this.tab.preview=[]; this.tab.error='';}"><option>BNK1</option><option>BNK2</option></select>
+     <input type="file" accept=".xlsx,.csv" t-att-disabled="state.busy" t-on-change="previewBank"/>
+     <button class="primary" t-att-disabled="!tab.preview.length or state.busy" t-on-click="submitCash">ส่งตรวจ Statement</button>
+    </div>
+    <p class="notice">Excel หรือ CSV UTF-8 · date,reference,amount · วันที่ YYYY-MM-DD · เงินออกติดลบ · จับคู่เมื่อธนาคาร วันที่ เลขอ้างอิงและยอดตรงกัน</p>
+    <p class="neg" t-if="tab.error" t-esc="tab.error"/>
+    <table><thead><tr><th>วันที่</th><th>ธนาคาร</th><th>อ้างอิง</th><th>ยอด</th><th>สถานะ</th></tr></thead>
+     <tbody>
+      <tr t-foreach="tab.preview" t-as="i" t-key="i.ref"><td t-esc="i.day"/><td t-esc="tab.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td>ตัวอย่าง</td></tr>
+      <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/></tr>
+     </tbody>
+    </table>
+   </article>
+   <article t-elif="tab.kind==='flows'" class="financial treasury">
+    <t t-set="f" t-value="cashSummary"/>
+    <div class="tools"><label>จาก<input type="date" t-model="tab.start" t-att-max="tab.end"/></label><label>ถึง<input type="date" t-model="tab.end" t-att-min="tab.start"/></label>
+     <span>สุทธิโอนภายใน <b t-esc="money(f.transfers/100)"/></span></div>
+    <p t-if="tab.start and tab.end and tab.start gt tab.end" class="neg">ตรวจสอบช่วงวันที่</p>
+    <t t-else="">
+    <div class="facts"><div><small>ยกมา</small><b t-esc="money(f.opening/100)"/></div><div><small>เงินเข้า</small><b t-esc="money(f.incoming/100)"/></div>
+     <div><small>เงินออก</small><b t-esc="money(f.outgoing/100)"/></div><div><small>คงเหลือ</small><b t-esc="money(f.closing/100)"/></div></div>
+    <table><thead><tr><th>วันที่</th><th>บัญชี</th><th>อ้างอิง</th><th>ประเภท</th><th>บาท</th></tr></thead>
+     <tbody><tr t-foreach="rows" t-as="l" t-key="l.id"><td t-esc="l.day"/><td t-esc="l.bank"/><td t-esc="l.ref"/><td t-esc="l.internal?'โอนภายใน':l.amount>0?'รับ':'จ่าย'"/><td t-esc="money(l.amount)"/></tr></tbody>
+    </table></t>
+   </article>
    <article t-elif="['queue','audit'].includes(tab.kind)" class="financial">
     <div class="facts">
      <div><small>รออนุมัติ</small><b t-esc="state.data.queue.length"/></div>
@@ -59,7 +107,8 @@
     <table><thead><tr><th>คำขอ</th><th>เวลา UTC</th><th>ผู้ทำรายการ</th><th>งาน</th><th>รายละเอียด</th><th>เหตุผล</th><th>ผล</th></tr></thead>
      <tbody><tr t-foreach="rows" t-as="r" t-key="r.id">
       <td t-esc="r.request || r.id"/><td t-esc="r.time"/><td t-esc="r.actor || r.maker"/>
-      <td t-esc="reviewLabel(r.action)"/><td t-esc="r.summary"/><td t-esc="r.note || r.reason"/>
+      <td t-esc="reviewLabel(r.action)"/><td><t t-esc="r.summary"/><details t-if="r.items and r.items.length"><summary>ตรวจรายการ</summary>
+      <div t-foreach="r.items" t-as="i" t-key="i.ref"><t t-esc="i.day"/> · <t t-esc="i.ref"/> · <b t-esc="money(i.amount)"/></div></details></td><td t-esc="r.note || r.reason"/>
       <td><b t-if="r.event" t-esc="reviewLabel(r.event)"/>
        <t t-elif="checker and !r.own">
         <button class="primary" t-on-click="() => this.review('approved',r.id)">อนุมัติ</button>

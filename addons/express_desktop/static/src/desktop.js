@@ -239,10 +239,53 @@ class Desktop extends Component {
         } finally { this.state.busy = false; }
     }
 
+    get cashSummary() {
+        const t = this.tab;
+        let opening = 0, incoming = 0, outgoing = 0, transfers = 0;
+        const rows = [];
+        for (const line of this.state.data.flows) {
+            const amount = Math.round(line.amount * 100);
+            if (t.start && line.day < t.start) opening += amount;
+            else if (!t.end || line.day <= t.end) {
+                rows.push(line);
+                if (line.internal) transfers += amount;
+                else if (amount > 0) incoming += amount;
+                else outgoing -= amount;
+            }
+        }
+        return {rows,opening,incoming,outgoing,transfers,closing:opening+incoming-outgoing+transfers};
+    }
+    async previewBank(ev) {
+        const t = this.tab, file = ev.target.files[0];
+        t.preview = [];
+        t.error = "";
+        if (!file) return;
+        if (file.size > 1000000) { t.error = "ไฟล์เกิน 1 MB"; return; }
+        const bank = t.bank;
+        this.state.busy = true;
+        try {
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            let raw = "";
+            for (let i=0; i<bytes.length; i+=8192) raw += String.fromCharCode(...bytes.subarray(i,i+8192));
+            const rows = await this.orm.call("express.bridge","desktop_bank_preview",[bank,file.name,btoa(raw)]);
+            if (bank === t.bank) t.preview = rows;
+        } catch(e) { t.error = e.data?.message || e.message; }
+        finally { this.state.busy = false; ev.target.value = ""; }
+    }
+    submitCash() {
+        const t = this.tab;
+        if (t.kind === "bankItems") {
+            return this.review("statement",t.bank+"/"+t.preview[0].ref,{bank:t.bank,rows:t.preview});
+        }
+        return this.review(t.op,t.ref.trim(),{bank:t.bank,other:t.bank==="BNK1"?"BNK2":"BNK1",
+            day:t.day,bill:t.bill,amount:t.amount});
+    }
     get maker() { return this.state.data.roles?.includes("maker"); }
     get checker() { return this.state.data.roles?.includes("checker"); }
     reviewLabel(action) {
-        return {post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+        return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
+                receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
+                statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
                 rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
     }
@@ -255,6 +298,8 @@ class Desktop extends Component {
             const decision = ["approved","rejected"].includes(action);
             await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
                 decision ? [target, action === "approved", reason] : [action,target,values,reason]);
+            if (this.tab.kind === "bankItems") this.tab.preview = [];
+            if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
             this.state.posting = null;
             await this.reload();
             this.open(decision ? "audit" : "queue");
@@ -399,6 +444,10 @@ class Desktop extends Component {
             if (this.state.data.entries) Object.assign(this.menu, {
                 journal:["สมุดรายวัน","list-alt"], general:["บัญชีแยกประเภท","book"], trial:["งบทดลอง","balance-scale"],
             });
+            if (this.state.data.cashbook) Object.assign(this.menu,{
+                cashbook:["เงินสดและธนาคาร","money"], bankItems:["กระทบยอดธนาคาร","exchange"],
+                flows:["กระแสเงินสด","line-chart"],
+            });
             if (this.state.data.roles) {
                 this.menu = {home:this.menu.home, queue:["รออนุมัติ","tasks"], audit:["Audit Log","history"], ...this.menu};
             }
@@ -429,6 +478,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
+                bank:"BNK1",preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;
@@ -447,6 +497,8 @@ class Desktop extends Component {
     get rows() {
         const t = this.tab;
         if (["queue","audit"].includes(t.kind)) return this.state.data[t.kind];
+        if (t.kind === "flows") return this.cashSummary.rows;
+        if (["cashbook","bankItems"].includes(t.kind)) return this.state.data[t.kind];
         if (this.statement) return this.statement.rows;
         if (["journal","general","trial"].includes(t.kind)) return this.report.rows;
         if (t.kind === "ledger") {

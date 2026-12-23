@@ -103,3 +103,10 @@
     tbody tr:last-child td {background:#def3ef; color:#095e57; font-weight:700;}
     td {white-space:normal; overflow-wrap:anywhere;}
 }
+
+.edesk .treasury {
+    .tools {align-items:flex-end;}
+    label {display:flex; flex-direction:column; gap:6px; color:#536980;}
+    select {max-width:380px;}
+    .facts b {font-size:21px; color:#09685f; font-variant-numeric:tabular-nums;}
+}
