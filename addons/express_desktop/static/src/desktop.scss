@@ -89,3 +89,9 @@
  td:nth-child(2),th:nth-child(2) {text-align:right;}
  tr:last-child {font-weight:600;}
 }
+
+.edesk .financial {
+    input {padding: 7px; border: 1px solid #d4dfeb; border-radius: 7px;}
+    td {font-variant-numeric: tabular-nums;}
+    tfoot td {position: sticky; bottom: 0; background: #e4f4f1; color: #154942; font-weight: 700;}
+}

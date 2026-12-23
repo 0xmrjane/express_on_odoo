@@ -48,6 +48,40 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="['journal','general','trial'].includes(tab.kind)" class="financial">
+    <t t-set="f" t-value="report"/>
+    <div class="tools">
+     <label>จาก <input type="date" t-model="tab.start" t-att-max="tab.end"/></label>
+     <label>ถึง <input type="date" t-model="tab.end" t-att-min="tab.start"/></label>
+     <select t-if="f.gl" aria-label="บัญชี" t-model="tab.account">
+      <option t-foreach="f.accounts" t-as="a" t-key="a[0]" t-att-value="a[0]" t-esc="a[0]+' · '+a[1]"/>
+     </select>
+     <button t-on-click="() => {this.tab.start=''; this.tab.end='';}">ทุกงวด</button>
+     <b t-if="f.gl">ยกมา <t t-esc="money(f.opening/100)"/></b>
+    </div>
+    <p t-if="tab.start and tab.end and tab.start gt tab.end" class="neg">ตรวจสอบช่วงวันที่</p>
+    <t t-else="">
+     <p class="notice">เฉพาะรายการที่ลงบัญชีแล้ว · บาท · ยอดสุทธิแสดงเดบิตเป็นบวก เครดิตเป็นลบ</p>
+     <table><thead><tr>
+      <t t-if="!f.trial"><th>วันที่</th><th>สมุด</th><th>เลขรายการ</th><th>อ้างอิง</th></t>
+      <th>บัญชี</th><th t-if="f.trial">ยกมาสุทธิ</th><th>เดบิต</th><th>เครดิต</th>
+      <th t-if="f.gl">คงเหลือ</th><t t-if="f.trial"><th>ปลายงวด Dr</th><th>ปลายงวด Cr</th></t>
+     </tr></thead>
+     <tbody><tr t-foreach="f.rows" t-as="l" t-key="l.id" t-att-data-account="l.code">
+      <t t-if="!f.trial"><td t-esc="l.date"/><td t-esc="l.journal"/><td t-esc="l.number"/><td t-esc="l.ref"/></t>
+      <td><b t-esc="l.code"/> · <t t-esc="l.name"/></td>
+      <td t-if="f.trial" t-esc="money(l.opening/100)"/>
+      <td t-esc="money(l.debit/100)"/><td t-esc="money(l.credit/100)"/>
+      <td t-if="f.gl" t-esc="money(l.balance/100)"/>
+      <t t-if="f.trial"><td t-esc="money(l.dr/100)"/><td t-esc="money(l.cr/100)"/></t>
+     </tr></tbody>
+     <tfoot><tr><td t-att-colspan="f.trial?2:5">รวม</td>
+      <td t-esc="money(f.debit/100)"/><td t-esc="money(f.credit/100)"/>
+      <td t-if="f.gl" t-esc="money((f.opening+f.debit-f.credit)/100)"/>
+      <t t-if="f.trial"><td t-esc="money(f.dr/100)"/><td t-esc="money(f.cr/100)"/></t>
+     </tr></tfoot></table>
+    </t>
+   </article>
    <article t-elif="tab.kind==='ledger'" class="voucher-history">
     <div class="tools"><input type="search" t-model="tab.q" placeholder="เลขเอกสาร คู่ค้า หรือเลขบัญชี"/>
      <b>ลูกหนี้คงเหลือ <t t-esc="openBalance('out_invoice')"/></b>
@@ -57,7 +91,8 @@
      <tbody><tr t-foreach="rows" t-as="r" t-key="r.key" t-att-data-key="r.key">
       <td t-esc="r.code"/><td t-esc="ledgerLabel(r.kind)"/><td t-esc="r.date"/><td t-esc="r.name"/>
       <td t-esc="money(r.amount)"/><td t-esc="r.balance===null?'—':money(r.balance)"/>
-      <td><em t-if="r.number" t-esc="r.number"/>
+      <td><t t-if="r.number"><em t-esc="r.number"/>
+       <button t-if="r.withhold" t-on-click="() => {this.state.error=''; this.state.posting={...r,wht:true,value:''};}">หัก ณ ที่จ่าย</button></t>
        <span t-elif="r.blocked" t-esc="r.blocked==='bill'?'รอลงบิล':r.blocked==='cash'?'เฉพาะเงินสด':'ตรวจวันที่'"/>
        <button t-else="" class="primary" t-att-disabled="state.busy" t-on-click="() => { this.state.error = ''; this.state.posting = r; }">Post</button>
       </td>
@@ -365,9 +400,13 @@
    <form role="dialog" aria-modal="true" aria-label="ยืนยันลงบัญชี" t-on-submit.prevent="confirmPost">
     <fieldset t-att-disabled="state.busy">
      <h4>ลงบัญชี · <t t-esc="ledgerLabel(r.kind)"/> <t t-esc="r.code"/></h4>
-     <p><t t-esc="r.name"/> · <t t-esc="r.date"/> · <t t-esc="r.journal"/></p>
+     <p><t t-esc="r.name"/> · <t t-esc="r.date"/> · <t t-esc="r.wht?'MISC':r.journal"/></p>
      <p t-foreach="r.parts" t-as="a" t-key="a.code"><t t-esc="a.code"/> · <t t-esc="money(a.amount)"/></p>
-     <p>สร้างรายการบัญชีจริงในฐานทดลอง <b t-esc="money(r.amount)"/> บาท</p>
+     <label t-if="r.wht">หัก ณ ที่จ่าย · ระบุยอดตามเอกสาร (บาท) · บันทึกได้ครั้งเดียวต่อบิล
+      <input type="number" required="required" min="0.01" step="0.01" t-att-max="r.balance" t-model="r.value"/>
+      คงค้าง <t t-esc="money(r.balance)"/> บาท
+     </label>
+     <p t-else="">สร้างรายการบัญชีจริงในฐานทดลอง <b t-esc="money(r.amount)"/> บาท</p>
      <p class="neg" t-if="state.error" t-esc="state.error"/>
      <footer><button type="button" t-on-click="() => this.state.posting = null">กลับ</button>
       <button class="primary" type="submit">ยืนยันลงบัญชี</button></footer>

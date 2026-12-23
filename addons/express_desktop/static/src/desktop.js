@@ -239,12 +239,54 @@ class Desktop extends Component {
         } finally { this.state.busy = false; }
     }
 
+    get report() {
+        const t = this.tab;
+        const all = this.state.data.entries;
+        const accounts = [...new Map(all.map(l => [l.code, l.name]))].sort();
+        const account = t.account || accounts[0]?.[0];
+        const trial = t.kind === "trial";
+        const gl = t.kind === "general";
+        const sums = new Map();
+        const rows = [];
+        let debit = 0, credit = 0, opening = 0;
+        for (const l of all) {
+            if ((t.end && l.date > t.end) || (gl && l.code !== account)) continue;
+            if (!sums.has(l.code)) sums.set(l.code, {id:l.code, code:l.code, name:l.name, opening:0, debit:0, credit:0});
+            const s = sums.get(l.code);
+            if (t.start && l.date < t.start) {
+                s.opening += l.debit - l.credit;
+                opening += l.debit - l.credit;
+                continue;
+            }
+            s.debit += l.debit;
+            s.credit += l.credit;
+            debit += l.debit;
+            credit += l.credit;
+            if (!trial) rows.push({...l, balance:opening + debit - credit});
+        }
+        let dr = 0, cr = 0;
+        if (trial) {
+            for (const s of [...sums.values()].sort((a,b) => a.code.localeCompare(b.code))) {
+                const net = s.opening + s.debit - s.credit;
+                s.dr = Math.max(net, 0);
+                s.cr = Math.max(-net, 0);
+                dr += s.dr;
+                cr += s.cr;
+                rows.push(s);
+            }
+        }
+        return {rows,accounts,account,trial,gl,debit,credit,opening,dr,cr};
+    }
     async confirmPost() {
         if (this.state.busy) return;
         this.state.busy = true;
         const r = this.state.posting;
         try {
-            await this.orm.call("express.bridge", "desktop_post", [r.key, r.version]);
+            if (r.wht) {
+                await this.orm.call("express.bridge", "desktop_withhold", [r.key, r.version, Number(r.value)]);
+            } else {
+                await this.orm.call("express.bridge", "desktop_post", [r.key, r.version]);
+            }
             this.state.posting = null;
             await this.reload();
         } catch (e) {
@@ -269,6 +311,9 @@ class Desktop extends Component {
                 this.menu.vouchers = ["ประวัติรับ–จ่าย", "history"];
             }
             if (this.state.data.ledger) this.menu.ledger = ["ลงบัญชี", "book"];
+            if (this.state.data.entries) Object.assign(this.menu, {
+                journal:["สมุดรายวัน","list-alt"], general:["บัญชีแยกประเภท","book"], trial:["งบทดลอง","balance-scale"],
+            });
             this.state.time = new Date().toLocaleTimeString("th-TH");
         } finally { this.state.busy = false; }
     }
@@ -277,7 +322,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
+                start:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;
     }
@@ -294,6 +339,7 @@ class Desktop extends Component {
     }
     get rows() {
         const t = this.tab;
+        if (["journal","general","trial"].includes(t.kind)) return this.report.rows;
         if (t.kind === "ledger") {
             return this.state.data.ledger.filter(r => [r.code,r.name,r.number,this.ledgerLabel(r.kind)]
                 .some(v => v && v.toLowerCase().includes(t.q.trim().toLowerCase())));
