@@ -239,6 +239,29 @@ class Desktop extends Component {
         } finally { this.state.busy = false; }
     }
 
+    get maker() { return this.state.data.roles?.includes("maker"); }
+    get checker() { return this.state.data.roles?.includes("checker"); }
+    reviewLabel(action) {
+        return {post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+                issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
+                rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
+    }
+    async review(action, target, values={}) {
+        if (this.state.busy) return;
+        const reason = window.prompt("ระบุเหตุผล · " + this.reviewLabel(action));
+        if (!reason?.trim()) return;
+        this.state.busy = true;
+        try {
+            const decision = ["approved","rejected"].includes(action);
+            await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
+                decision ? [target, action === "approved", reason] : [action,target,values,reason]);
+            this.state.posting = null;
+            await this.reload();
+            this.open(decision ? "audit" : "queue");
+        } catch (e) {
+            window.alert(e.data?.message || e.message);
+        } finally { this.state.busy = false; }
+    }
     monthly(kind) {
         return ["register","pnd3","pnd53","pp30","closing"].includes(kind);
     }
@@ -246,6 +269,10 @@ class Desktop extends Component {
         if (this.state.busy) return;
         const t = this.tab;
         const close = t.kind === "closing";
+        if (this.state.data.roles) {
+            return close ? this.review("close",this.statement.period,{drafts:this.statement.drafts})
+                : this.review("issue",t.choice || this.statement.choice,{details:t.details});
+        }
         const sheet = this.statement;
         if (!window.confirm(close ? "ล็อกถึงสิ้นเดือน " + sheet.period + " รวม Draft " + sheet.drafts + " ใบ?" :
             "ยืนยันออกเลขทะเบียน 50 ทวิในฐานทดลอง?")) return;
@@ -328,6 +355,10 @@ class Desktop extends Component {
         return {rows,accounts,account,trial,gl,debit,credit,opening,dr,cr};
     }
     async confirmPost() {
+        if (this.state.data.roles) {
+            const r = this.state.posting;
+            return this.review(r.wht?"withhold":"post",r.key,{version:r.version,base:r.base,rate:r.rate});
+        }
         if (this.state.busy) return;
         this.state.busy = true;
         const r = this.state.posting;
@@ -368,6 +399,9 @@ class Desktop extends Component {
             if (this.state.data.entries) Object.assign(this.menu, {
                 journal:["สมุดรายวัน","list-alt"], general:["บัญชีแยกประเภท","book"], trial:["งบทดลอง","balance-scale"],
             });
+            if (this.state.data.roles) {
+                this.menu = {home:this.menu.home, queue:["รออนุมัติ","tasks"], audit:["Audit Log","history"], ...this.menu};
+            }
             if (this.state.data.taxMonth) Object.assign(this.menu, {
                 register:["ทะเบียน 50 ทวิ","list"], pnd3:["ภ.ง.ด.3","file-text"],
                 pnd53:["ภ.ง.ด.53","file-text"], pp30:["ภ.พ.30","file-text"], closing:["ปิดงวดบัญชี","lock"],
@@ -412,6 +446,7 @@ class Desktop extends Component {
     }
     get rows() {
         const t = this.tab;
+        if (["queue","audit"].includes(t.kind)) return this.state.data[t.kind];
         if (this.statement) return this.statement.rows;
         if (["journal","general","trial"].includes(t.kind)) return this.report.rows;
         if (t.kind === "ledger") {

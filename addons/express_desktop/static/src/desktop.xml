@@ -25,6 +25,7 @@
     <button class="refresh" t-att-disabled="state.busy" t-on-click="reload"><i class="fa fa-refresh"/> อัปเดต <t t-esc="state.time"/></button>
    </header>
    <t t-if="tab.kind==='home'">
+    <button t-if="state.data.roles" class="primary" t-on-click="() => this.open('queue')">รออนุมัติ · <t t-esc="state.data.queue.length"/></button>
     <div class="cards">
      <button t-foreach="['sales','bills','products','customers']" t-as="k" t-key="k" t-on-click="() => this.open(k)">
       <i t-att-class="'fa fa-'+menu[k][1]"/><span><t t-esc="menu[k][0]"/><t t-if="k_index lt 2">ร่าง · <t t-esc="state.data[k].length"/> ใบ</t></span>
@@ -48,6 +49,25 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="['queue','audit'].includes(tab.kind)" class="financial">
+    <div class="facts">
+     <div><small>รออนุมัติ</small><b t-esc="state.data.queue.length"/></div>
+     <div><small>งานลงบัญชี</small><b t-esc="state.data.queue.filter(r=>r.action==='post').length"/></div>
+     <div><small>ล็อกถึง</small><b t-esc="state.data.lockDate || '—'"/></div>
+     <div><small>บทบาท</small><b t-esc="state.data.roles.join(', ')"/></div>
+    </div>
+    <table><thead><tr><th>คำขอ</th><th>เวลา UTC</th><th>ผู้ทำรายการ</th><th>งาน</th><th>รายละเอียด</th><th>เหตุผล</th><th>ผล</th></tr></thead>
+     <tbody><tr t-foreach="rows" t-as="r" t-key="r.id">
+      <td t-esc="r.request || r.id"/><td t-esc="r.time"/><td t-esc="r.actor || r.maker"/>
+      <td t-esc="reviewLabel(r.action)"/><td t-esc="r.summary"/><td t-esc="r.note || r.reason"/>
+      <td><b t-if="r.event" t-esc="reviewLabel(r.event)"/>
+       <t t-elif="checker and !r.own">
+        <button class="primary" t-on-click="() => this.review('approved',r.id)">อนุมัติ</button>
+        <button t-on-click="() => this.review('rejected',r.id)">ปฏิเสธ</button>
+       </t><span t-else="">รอตรวจ</span></td>
+     </tr></tbody>
+    </table><p t-if="!rows.length">ไม่มีรายการ</p>
+   </article>
    <article t-elif="statement" class="financial statement">
     <div class="tools">
      <label t-if="monthly(tab.kind)">เดือน <input type="month" t-model="tab.start"/></label>
@@ -58,7 +78,8 @@
      <button class="primary" t-att-disabled="state.busy" t-on-click="() => this.loadStatement('xlsx')">Excel</button>
     </div>
     <div class="tools" t-if="tab.kind==='closing'">
-     <button class="primary" t-att-disabled="state.busy or tab.start!==statement.period or statement.pending or statement.difference" t-on-click="commitTax">ยืนยันปิดงวด</button>
+     <button class="primary" t-if="!state.data.roles or maker" t-att-disabled="state.busy or tab.start!==statement.period or statement.pending or statement.difference" t-on-click="commitTax"><t t-esc="state.data.roles?'ขอปิดงวด':'ยืนยันปิดงวด'"/></button>
+     <button t-if="maker and state.data.lockDate" class="refresh" t-on-click="() => this.review('reopen',this.state.data.lockDate.slice(0,7))">ขอเปิดงวด <t t-esc="state.data.lockDate.slice(0,7)"/></button>
      <span>ล็อกสะสมถึงสิ้นเดือน รวมร่างที่ยังไม่ผ่านบัญชี · ตรวจจำนวนด้านล่างก่อนยืนยัน</span>
     </div>
     <p t-if="tab.error" class="neg" t-esc="tab.error"/>
@@ -74,10 +95,13 @@
       </select>
       <input t-else="" t-att-name="k" maxlength="150" t-model="tab.details[k]"/></label>
      <t t-if="state.data.taxMonth">
-      <b t-if="statement.registered" t-esc="statement.registered"/>
+      <t t-if="statement.registered"><b t-esc="statement.registered"/>
+       <button t-if="maker" class="refresh" t-on-click="() => this.review('cancel',this.statement.registered)">ขอยกเลิก</button>
+       <button t-if="maker" class="primary" t-on-click="() => this.review('replace',this.statement.registered)">ขอออกแทน</button>
+      </t>
       <t t-else="">
        <b>คำนวณ <t t-esc="money((tab.details.base||0)*(tab.details.rate||0)/100)"/> บาท</b>
-       <button class="primary" t-on-click="commitTax" t-att-disabled="state.busy">ออกเลขทะเบียน</button>
+       <button class="primary" t-if="!state.data.roles or maker" t-on-click="commitTax" t-att-disabled="state.busy"><t t-esc="state.data.roles?'ขอออกเลขทะเบียน':'ออกเลขทะเบียน'"/></button>
       </t>
      </t>
      <small t-else="">กรอกสำหรับฉบับร่างนี้เท่านั้น แล้วกดแสดงรายงาน · ข้อมูลเพิ่มเติมจะไม่บันทึกลงบัญชี</small>
@@ -133,9 +157,10 @@
       <td t-esc="r.code"/><td t-esc="ledgerLabel(r.kind)"/><td t-esc="r.date"/><td t-esc="r.name"/>
       <td t-esc="money(r.amount)"/><td t-esc="r.balance===null?'—':money(r.balance)"/>
       <td><t t-if="r.number"><em t-esc="r.number"/>
-       <button t-if="r.withhold" t-on-click="() => {this.state.error=''; this.state.posting={...r,wht:true,value:''};}">หัก ณ ที่จ่าย</button></t>
+       <button t-if="r.withhold and (!state.data.roles or maker) and !r.pending" t-on-click="() => {this.state.error=''; this.state.posting={...r,wht:true,value:''};}">หัก ณ ที่จ่าย</button></t>
        <span t-elif="r.blocked" t-esc="r.blocked==='closed'?'ปิดงวดแล้ว':r.blocked==='bill'?'รอลงบิล':r.blocked==='cash'?'เฉพาะเงินสด':'ตรวจวันที่'"/>
-       <button t-else="" class="primary" t-att-disabled="state.busy" t-on-click="() => { this.state.error = ''; this.state.posting = r; }">Post</button>
+       <span t-elif="r.pending">รออนุมัติ</span><span t-elif="state.data.roles and !maker">Draft</span>
+       <button t-else="" class="primary" t-att-disabled="state.busy" t-on-click="() => { this.state.error = ''; this.state.posting = r; }"><t t-esc="maker?'ขอ Post':'Post'"/></button>
       </td>
      </tr></tbody>
     </table>
@@ -455,7 +480,7 @@
      <p t-else="">สร้างรายการบัญชีจริงในฐานทดลอง <b t-esc="money(r.amount)"/> บาท</p>
      <p class="neg" t-if="state.error" t-esc="state.error"/>
      <footer><button type="button" t-on-click="() => this.state.posting = null">กลับ</button>
-      <button class="primary" type="submit">ยืนยันลงบัญชี</button></footer>
+      <button class="primary" type="submit"><t t-esc="maker?'ส่งคำขอ':'ยืนยันลงบัญชี'"/></button></footer>
     </fieldset>
    </form>
   </div>
