@@ -239,6 +239,26 @@ class Desktop extends Component {
         } finally { this.state.busy = false; }
     }
 
+    async confirmPost() {
+        if (this.state.busy) return;
+        this.state.busy = true;
+        const r = this.state.posting;
+        try {
+            await this.orm.call("express.bridge", "desktop_post", [r.key, r.version]);
+            this.state.posting = null;
+            await this.reload();
+        } catch (e) {
+            if (!this.state.posting) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
+    }
+    ledgerLabel(kind) {
+        return {out_invoice:"ใบขาย", in_invoice:"ใบซื้อ", inbound:"รับชำระ", outbound:"จ่ายชำระ"}[kind];
+    }
+    openBalance(kind) {
+        return this.money(this.state.data.ledger.reduce((sum, r) =>
+            sum + (r.kind === kind ? r.balance || 0 : 0), 0));
+    }
     async reload() {
         this.state.busy = true;
         try {
@@ -248,6 +268,7 @@ class Desktop extends Component {
                 this.menu.outgoing[0] = "ใบจ่ายเงิน";
                 this.menu.vouchers = ["ประวัติรับ–จ่าย", "history"];
             }
+            if (this.state.data.ledger) this.menu.ledger = ["ลงบัญชี", "book"];
             this.state.time = new Date().toLocaleTimeString("th-TH");
         } finally { this.state.busy = false; }
     }
@@ -273,6 +294,10 @@ class Desktop extends Component {
     }
     get rows() {
         const t = this.tab;
+        if (t.kind === "ledger") {
+            return this.state.data.ledger.filter(r => [r.code,r.name,r.number,this.ledgerLabel(r.kind)]
+                .some(v => v && v.toLowerCase().includes(t.q.trim().toLowerCase())));
+        }
         if (t.kind === "vouchers") {
             return this.state.data.vouchers.filter(v => t.id ? v.id === t.id :
                 (!t.direction || v.direction === t.direction) &&

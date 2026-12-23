@@ -48,6 +48,22 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="tab.kind==='ledger'" class="voucher-history">
+    <div class="tools"><input type="search" t-model="tab.q" placeholder="เลขเอกสาร คู่ค้า หรือเลขบัญชี"/>
+     <b>ลูกหนี้คงเหลือ <t t-esc="openBalance('out_invoice')"/></b>
+     <b>เจ้าหนี้คงเหลือ <t t-esc="openBalance('in_invoice')"/></b></div>
+    <p class="notice">ฐานทดลอง · ยอดรวมเฉพาะบิลที่ลงบัญชีแล้วทั้งหมด · ลงใบขายหรือใบซื้อก่อนชำระเงินสด</p>
+    <table><thead><tr><th>เอกสาร</th><th>ประเภท</th><th>วันที่</th><th>คู่ค้า</th><th>ยอดรวม</th><th>คงเหลือ</th><th>ลงบัญชี</th></tr></thead>
+     <tbody><tr t-foreach="rows" t-as="r" t-key="r.key" t-att-data-key="r.key">
+      <td t-esc="r.code"/><td t-esc="ledgerLabel(r.kind)"/><td t-esc="r.date"/><td t-esc="r.name"/>
+      <td t-esc="money(r.amount)"/><td t-esc="r.balance===null?'—':money(r.balance)"/>
+      <td><em t-if="r.number" t-esc="r.number"/>
+       <span t-elif="r.blocked" t-esc="r.blocked==='bill'?'รอลงบิล':r.blocked==='cash'?'เฉพาะเงินสด':'ตรวจวันที่'"/>
+       <button t-else="" class="primary" t-att-disabled="state.busy" t-on-click="() => { this.state.error = ''; this.state.posting = r; }">Post</button>
+      </td>
+     </tr></tbody>
+    </table>
+   </article>
    <article t-elif="tab.kind==='vouchers'" class="voucher-history">
     <t t-if="!tab.id">
      <div class="tools"><input type="search" t-model="tab.q" placeholder="เลขใบรับจ่าย บิล คู่ค้า หรือหมายเหตุ"/>
@@ -341,6 +357,20 @@
       <b>ยอดจัดสรรใหม่ <t t-esc="money(revisedTotal/100)"/> บาท</b>
       <button type="submit" class="primary" t-att-disabled="!f.reason.trim() or (editing and !revisedTotal)" t-esc="editing?'บันทึกการแก้ไข':'ยืนยันยกเลิกและคืนยอด'"/>
      </div>
+    </fieldset>
+   </form>
+  </div>
+  <div class="draft-shade" t-if="state.posting">
+   <t t-set="r" t-value="state.posting"/>
+   <form role="dialog" aria-modal="true" aria-label="ยืนยันลงบัญชี" t-on-submit.prevent="confirmPost">
+    <fieldset t-att-disabled="state.busy">
+     <h4>ลงบัญชี · <t t-esc="ledgerLabel(r.kind)"/> <t t-esc="r.code"/></h4>
+     <p><t t-esc="r.name"/> · <t t-esc="r.date"/> · <t t-esc="r.journal"/></p>
+     <p t-foreach="r.parts" t-as="a" t-key="a.code"><t t-esc="a.code"/> · <t t-esc="money(a.amount)"/></p>
+     <p>สร้างรายการบัญชีจริงในฐานทดลอง <b t-esc="money(r.amount)"/> บาท</p>
+     <p class="neg" t-if="state.error" t-esc="state.error"/>
+     <footer><button type="button" t-on-click="() => this.state.posting = null">กลับ</button>
+      <button class="primary" type="submit">ยืนยันลงบัญชี</button></footer>
     </fieldset>
    </form>
   </div>
