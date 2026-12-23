@@ -4,7 +4,7 @@
  <aside>
   <button class="brand" title="ย่อหรือขยายเมนู" t-on-click="() => state.compact = !state.compact"><i class="fa fa-bars"/><span>Express Desktop</span></button>
   <t t-foreach="Object.keys(menu)" t-as="k" t-key="k">
-   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'cancelled'">ประวัติ</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
+   <small t-if="k === 'sales'">เอกสารร่าง</small><small t-if="k === 'incoming'">จำลองกระแสเงิน</small><small t-if="k === 'cancelled'">ประวัติ</small><small t-if="k === 'stock'">คลังสินค้า</small><small t-if="k === 'customers'">คู่ค้า</small>
    <button t-att-title="menu[k][0]" t-att-class="{sel:tab.kind===k}" t-on-click="() => this.open(k)"><i t-att-class="'fa fa-'+menu[k][1]"/><span t-esc="menu[k][0]"/></button>
   </t>
   <footer><i class="fa fa-database"/> <span t-esc="state.data.company"/></footer>
@@ -18,7 +18,7 @@
   </nav>
   <section t-key="tab.key">
    <header><div><h2 t-esc="tab.kind === 'home' ? 'ภาพรวมธุรกิจ' : tab.title"/><span t-if="tab.kind==='home'">เอกสารร่างและสต็อกใน Odoo · <t t-esc="state.data.currency"/></span>
-    <span t-elif="tab.id" t-esc="menu[tab.kind][0]"/><span t-else=""><t t-esc="rows.length"/> รายการ</span></div>
+    <span t-elif="tab.id" t-esc="menu[tab.kind][0]"/><span t-else=""><t t-esc="planning ? plan.rows.length : rows.length"/> รายการ</span></div>
     <button class="primary" t-if="state.data.editable and ['sales','bills'].includes(tab.kind) and (!tab.id or (rows.length and !rows[0].picking))" t-att-disabled="state.busy" t-on-click="() => this.edit(tab.id ? this.rows[0] : null)">
      <t t-esc="tab.id ? 'แก้ไขฉบับร่าง' : '+ สร้าง'+menu[tab.kind][0]"/>
     </button>
@@ -47,6 +47,38 @@
        <button class="wh" t-foreach="shortages" t-as="r" t-key="r.id" t-on-click="() => this.open('stock',r)"><span><t t-esc="r.code"/><small t-esc="r.loc"/></span><b class="neg" t-esc="r.qty"/></button>
       </article></div>
     </div>
+   </t>
+   <t t-elif="planning">
+    <t t-set="preview" t-value="plan"/>
+    <article class="plan">
+     <div class="tools">
+      <input type="search" placeholder="ค้นหาเลขที่หรือชื่อคู่ค้า" t-model="tab.q"/>
+      <select aria-label="คู่ค้า" t-model="tab.party"><option value="">ทุกคู่ค้า</option>
+       <option t-foreach="parties" t-as="a" t-key="a.id" t-att-value="a.id" t-esc="a.name"/>
+      </select>
+      <select aria-label="กำหนดชำระ" t-model="tab.period"><option value="">ทุกกำหนดชำระ</option>
+       <option t-foreach="Object.keys(periods)" t-as="k" t-key="k" t-att-value="k" t-esc="periods[k]"/>
+      </select>
+      <button class="refresh" t-on-click="clearPlan">ล้างยอดจำลองทั้งแท็บ</button>
+     </div>
+     <p class="notice">คำนวณจาก Draft ณ <t t-esc="state.data.today"/> · รวมเฉพาะแถวที่แสดง · ไม่มีการบันทึกบัญชีหรือโอนเงิน ปิดแท็บแล้วล้างยอดจำลอง</p>
+     <div class="facts">
+      <div t-foreach="['ลดหนี้','สุทธิหลังลดหนี้',tab.kind==='incoming'?'จำลองรับ':'จำลองจ่าย','คงเหลือจำลอง']" t-as="label" t-key="label">
+       <small t-esc="label"/><b t-esc="preview.totals[label_index]"/>
+      </div>
+     </div>
+     <table><thead><tr><th>เอกสาร</th><th>คู่ค้า</th><th>ครบกำหนด</th><th>ยอดเดิม</th><th>ลดหนี้</th><th>สุทธิ</th><th>ยอดจำลอง</th><th>คงเหลือ</th></tr></thead>
+      <tbody><tr t-foreach="preview.rows" t-as="r" t-key="r.doc.id">
+       <td><button t-on-click="() => this.open(r.kind,r.doc)" t-esc="r.doc.code"/></td><td t-esc="r.doc.name"/>
+       <td><t t-esc="r.doc.due || '-'"/><small t-att-class="{neg:r.bucket==='late' and r.net gt 0}" t-esc="periods[r.bucket]"/></td>
+       <td t-esc="money(r.doc.amount)"/><td t-esc="money(r.credit/100)"/><td t-esc="money(r.net/100)"/>
+       <td><input type="text" inputmode="decimal" placeholder="0.00" t-att-aria-label="r.doc.code" t-att-value="r.input" t-on-input="ev => tab.plan[r.doc.id]=ev.target.value"/>
+        <small class="neg" t-if="r.invalid">ตรวจยอด · ไม่รวมค่าที่กรอก</small></td>
+       <td t-esc="money(r.left/100)"/>
+      </tr></tbody>
+     </table>
+     <p t-if="!preview.rows.length">ไม่พบรายการ</p>
+    </article>
    </t>
    <article t-elif="!tab.id">
     <div class="tools"><input type="search" placeholder="ค้นหารหัส ชื่อ หรือข้อมูลในตาราง" t-model="tab.q"/>

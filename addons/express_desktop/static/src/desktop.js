@@ -1,4 +1,5 @@
 /** @odoo-module **/
+import { planRows, creditCents } from "./planner";
 import { Component, useState, onWillStart } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -13,8 +14,10 @@ class Desktop extends Component {
             bills: ["ใบซื้อ", "shopping-cart"], stock: ["สต็อกแยกคลัง", "cubes"],
             products: ["สินค้า", "cube"], customers: ["ลูกค้า", "users"], vendors: ["ผู้จำหน่าย", "truck"],
             credits: ["ใบลดหนี้", "file-o"],
+            incoming: ["แผนรับเงิน", "arrow-circle-down"], outgoing: ["แผนจ่ายเงิน", "arrow-circle-up"],
             cancelled: ["รายการยกเลิก", "ban"],
         };
+        this.periods = {late:"เลยกำหนด", today:"วันนี้", future:"ยังไม่ถึงกำหนด", missing:"ไม่ระบุ"};
         this.labels = {code:"รหัส", name:"ชื่อ", date:"วันที่", amount:"ยอดสุทธิ", base:"ก่อนภาษี",
             tax:"VAT", qty:"คงเหลือ", cost:"ต้นทุนเฉลี่ยบริษัท", loc:"คลัง", phone:"โทรศัพท์", address:"ที่อยู่"};
         this.state = useState({data:{}, tabs:[], active:"", busy:false, compact:false});
@@ -37,9 +40,20 @@ class Desktop extends Component {
             sum + Math.round(l.qty*l.price*(100-l.discount))/100, 0);
     }
     creditSum(doc) {
-        return this.state.data.credits.filter(c => doc.credits.includes(c.code))
-            .reduce((sum, c) => sum + c.amount, 0);
+        return creditCents(this.state.data, doc) / 100;
     }
+    get planning() { return ["incoming","outgoing"].includes(this.tab.kind); }
+    get plan() {
+        const rows = planRows(this.state.data, this.tab);
+        const totals = ["credit","net","applied","left"].map(key =>
+            this.money(rows.reduce((sum,r) => sum + r[key], 0) / 100));
+        return {rows, totals};
+    }
+    get parties() {
+        const docs = this.state.data[this.tab.kind === "incoming" ? "sales" : "bills"];
+        return Array.from(new Map(docs.map(d => [d.partner, d.name])), ([id,name]) => ({id,name}));
+    }
+    clearPlan() { this.tab.plan = {}; }
     async voidCredit() {
         if (this.state.busy) return;
         const {doc, reason} = this.state.voidCredit;
@@ -161,7 +175,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                q:"", loc:"", negative:false});
+                q:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;
     }

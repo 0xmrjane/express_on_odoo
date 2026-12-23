@@ -72,3 +72,13 @@
  .notice {background:#fff5dc;color:#784815;}
  button:disabled {opacity:.5;cursor:default;}
 }
+.edesk .plan {
+ .facts {background:#effaf8;}
+ .facts b {font-size:20px;font-variant-numeric:tabular-nums;}
+ .facts div:last-child {color:#087e78;}
+ .notice {padding:10px 20px;font-size:13px;}
+ td,th {padding:11px 12px;}
+ td:nth-child(n+4),th:nth-child(n+4) {text-align:right;}
+ td input {width:116px;padding:7px 9px;border-radius:6px;border:1px solid #bad2db;text-align:right;}
+ td input:focus {outline:2px solid #087e78;}
+}

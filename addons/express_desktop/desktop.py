@@ -99,7 +99,7 @@ class Desktop(models.AbstractModel):
                 cancel_reason=c.express_cancel_reason, void_adjustment=c.express_void_adjustment,
                 warehouse=c.express_return_id.picking_type_id.warehouse_id.code,
                 customer_credit=c.move_type == "out_refund",
-                source=c.reversed_entry_id.ref, date=c.invoice_date, base=c.amount_untaxed,
+                source_id=c.reversed_entry_id.id, source=c.reversed_entry_id.ref, date=c.invoice_date, base=c.amount_untaxed,
                 tax=c.amount_tax, amount=c.amount_total, returned=c.express_return_id.name,
                 return_reason=c.express_return_reason, adjustment=c.express_return_adjustment,
                 lines=[dict(name=l.product_id.display_name, qty=l.quantity, amount=l.price_subtotal)
