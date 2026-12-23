@@ -50,11 +50,16 @@
    </t>
    <article t-elif="statement" class="financial statement">
     <div class="tools">
-     <label t-if="tab.kind!=='position' and tab.kind!=='cert'">จาก <input type="date" t-model="tab.start"/></label>
-     <label t-if="tab.kind!=='cert'">ถึง <input type="date" t-model="tab.end"/></label>
+     <label t-if="monthly(tab.kind)">เดือน <input type="month" t-model="tab.start"/></label>
+     <label t-elif="tab.kind!=='position' and tab.kind!=='cert'">จาก <input type="date" t-model="tab.start"/></label>
+     <label t-if="tab.kind!=='cert' and !monthly(tab.kind)">ถึง <input type="date" t-model="tab.end"/></label>
      <button class="refresh" t-att-disabled="state.busy" t-on-click="() => this.loadStatement()">แสดงรายงาน</button>
      <button class="primary" t-att-disabled="state.busy" t-on-click="() => this.loadStatement('pdf')">PDF</button>
      <button class="primary" t-att-disabled="state.busy" t-on-click="() => this.loadStatement('xlsx')">Excel</button>
+    </div>
+    <div class="tools" t-if="tab.kind==='closing'">
+     <button class="primary" t-att-disabled="state.busy or tab.start!==statement.period or statement.pending or statement.difference" t-on-click="commitTax">ยืนยันปิดงวด</button>
+     <span>ล็อกสะสมถึงสิ้นเดือน รวมร่างที่ยังไม่ผ่านบัญชี · ตรวจจำนวนด้านล่างก่อนยืนยัน</span>
     </div>
     <p t-if="tab.error" class="neg" t-esc="tab.error"/>
     <h4 t-esc="statement.title"/>
@@ -64,8 +69,18 @@
       <option t-foreach="statement.options" t-as="a" t-key="a[0]" t-att-value="a[0]" t-att-selected="statement.choice===a[0]" t-esc="a[1]"/>
      </select>
      <label t-foreach="Object.keys(statement.inputs)" t-as="k" t-key="k"><t t-esc="statement.inputs[k]"/>
-      <input t-att-name="k" maxlength="150" t-model="tab.details[k]"/></label>
-     <small>กรอกสำหรับฉบับร่างนี้เท่านั้น แล้วกดแสดงรายงาน · ข้อมูลเพิ่มเติมจะไม่บันทึกลงบัญชี</small>
+      <select t-if="state.data.taxMonth and k==='form'" name="form" t-model="tab.details.form">
+       <option value="">เลือกแบบ</option><option value="3">ภ.ง.ด.3</option><option value="53">ภ.ง.ด.53</option>
+      </select>
+      <input t-else="" t-att-name="k" maxlength="150" t-model="tab.details[k]"/></label>
+     <t t-if="state.data.taxMonth">
+      <b t-if="statement.registered" t-esc="statement.registered"/>
+      <t t-else="">
+       <b>คำนวณ <t t-esc="money((tab.details.base||0)*(tab.details.rate||0)/100)"/> บาท</b>
+       <button class="primary" t-on-click="commitTax" t-att-disabled="state.busy">ออกเลขทะเบียน</button>
+      </t>
+     </t>
+     <small t-else="">กรอกสำหรับฉบับร่างนี้เท่านั้น แล้วกดแสดงรายงาน · ข้อมูลเพิ่มเติมจะไม่บันทึกลงบัญชี</small>
     </div>
     <p t-if="!rows.length">ไม่พบรายการในช่วงที่เลือก</p>
     <table t-else=""><thead><tr><th t-foreach="statement.columns" t-as="h" t-key="h" t-esc="h"/></tr></thead>
@@ -119,7 +134,7 @@
       <td t-esc="money(r.amount)"/><td t-esc="r.balance===null?'—':money(r.balance)"/>
       <td><t t-if="r.number"><em t-esc="r.number"/>
        <button t-if="r.withhold" t-on-click="() => {this.state.error=''; this.state.posting={...r,wht:true,value:''};}">หัก ณ ที่จ่าย</button></t>
-       <span t-elif="r.blocked" t-esc="r.blocked==='bill'?'รอลงบิล':r.blocked==='cash'?'เฉพาะเงินสด':'ตรวจวันที่'"/>
+       <span t-elif="r.blocked" t-esc="r.blocked==='closed'?'ปิดงวดแล้ว':r.blocked==='bill'?'รอลงบิล':r.blocked==='cash'?'เฉพาะเงินสด':'ตรวจวันที่'"/>
        <button t-else="" class="primary" t-att-disabled="state.busy" t-on-click="() => { this.state.error = ''; this.state.posting = r; }">Post</button>
       </td>
      </tr></tbody>
@@ -428,7 +443,12 @@
      <h4>ลงบัญชี · <t t-esc="ledgerLabel(r.kind)"/> <t t-esc="r.code"/></h4>
      <p><t t-esc="r.name"/> · <t t-esc="r.date"/> · <t t-esc="r.wht?'MISC':r.journal"/></p>
      <p t-foreach="r.parts" t-as="a" t-key="a.code"><t t-esc="a.code"/> · <t t-esc="money(a.amount)"/></p>
-     <label t-if="r.wht">หัก ณ ที่จ่าย · ระบุยอดตามเอกสาร (บาท) · บันทึกได้ครั้งเดียวต่อบิล
+     <div t-if="r.wht and state.data.taxMonth" class="entry">
+      <label>ฐานเงินได้<input name="base" type="number" required="required" step=".01" min=".01" t-model="r.base"/></label>
+      <label>อัตรา %<input name="rate" type="number" required="required" step=".0001" min=".0001" max="100" t-model="r.rate"/></label>
+      <b>ภาษี <t t-esc="money((r.base||0)*(r.rate||0)/100)"/> บาท</b>
+     </div>
+     <label t-elif="r.wht">หัก ณ ที่จ่าย · ระบุยอดตามเอกสาร (บาท) · บันทึกได้ครั้งเดียวต่อบิล
       <input type="number" required="required" min="0.01" step="0.01" t-att-max="r.balance" t-model="r.value"/>
       คงค้าง <t t-esc="money(r.balance)"/> บาท
      </label>
