@@ -131,6 +131,14 @@ In the Phase 14 lab, open **ประวัติรับ–จ่าย** and 
 
 [Phase 14 examples and checks / ตัวอย่างการคืนยอดและวิธีทดสอบ](docs/lab.md#payment-revisions)
 
+## Phase 15 · Journal posting / ลงบัญชี
+
+Open **ลงบัญชี** in the Phase 15 lab. Post the invoice or bill first, then confirm the matching cash voucher. The tab shows the Odoo entry number and remaining balance after refresh.
+
+> เลือก **ลงบัญชี** ตรวจคู่ค้า ยอดเงิน และสมุดรายวันก่อนกดยืนยัน ระบบจะตัดชำระตามยอดที่จัดสรรไว้ในใบรับหรือจ่ายเงินสด ดูเลขรายการบัญชีและยอดค้างได้ในแท็บเดิม
+
+[Journal checks and tax mapping limits / วิธีตรวจยอดและข้อจำกัดบัญชีภาษี](docs/lab.md#posting)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -151,6 +159,7 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Draft planning / แผนรับ–จ่าย | ตรวจเอกสาร 20 ใบ ทั้งก่อนและหลังยกเลิกใบลดหนี้ | [verify_plan.py](verify_plan.py) |
 | Payment drafts / ใบรับ–จ่าย | 4 Draft · 6 รายการจัดสรร · เปิดประวัติหลังโหลดหน้าใหม่ | [verify_payment.py](verify_payment.py) |
 | Voucher revisions / แก้ไขและคืนยอด | แก้ไขและยกเลิก 2 ใบ · 4 เหตุการณ์ · ตรวจยอดหลังโหลดใหม่ | [verify_revision.py](verify_revision.py) |
+| Journal posting / ลงบัญชี | 4 รายการ · กระทบยอดลูกหนี้และเจ้าหนี้แล้ว · ผลต่างเดบิตเครดิต 0.00 บาท | [verify_post.py](verify_post.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

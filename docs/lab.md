@@ -320,3 +320,26 @@ Run check_revisions(page) from verify_revision.py once on the unchanged four-vou
 exec(open("verify_revision.py", encoding="utf-8").read())
 check_revision_records(env)
 ~~~
+
+<a id="posting"></a>
+## Phase 15 · Post and reconcile / ลงบัญชีและกระทบยอด
+
+Restore the Phase 14 fixture and filestore as express_bridge_lab_p15. Upgrade express_payment_draft and express_desktop. Serve this copy alone on localhost port 8086 with cron disabled. Use a system administrator with Accounting Manager access. The posting tab uses existing drafts and manual THB cash vouchers. Bank payments, foreign currency and installment schedules are outside this test.
+
+เปิด **ลงบัญชี** ในฐานทดลอง เลือก Post ใบขายและใบซื้อก่อน แล้วตรวจยอดจัดสรรในหน้าต่างยืนยันของใบรับเงินและใบจ่ายเงิน กด **ยืนยันลงบัญชี** ทีละใบ ระบบบันทึกเงินสดโดยตรงและกระทบยอดบิลในธุรกรรมเดียวกัน
+
+| Bill / บิล | Gross / รวม | Cash / ชำระ | Open / ค้าง |
+| --- | ---: | ---: | ---: |
+| IV0000002 | 25,680.00 | 15,679.75 | 10,000.25 |
+| RR0000002 | 7,276.00 | 3,999.90 | 3,276.10 |
+
+Debit and credit each total THB 52,635.65 across four entries. Cash increased by THB 11,679.85. The sample tax lines use income and expense accounts. Separate VAT account mapping remains unverified.
+
+> เดบิตและเครดิตเท่ากันทั้งสี่รายการ บรรทัด VAT ขาย 1,680 บาทและ VAT ซื้อ 476 บาทยังใช้บัญชีรายได้และค่าใช้จ่ายตามชุดทดสอบ ต้องตรวจการแยกบัญชีภาษีก่อนใช้จริง
+
+Run check_post(page) from verify_post.py on the authenticated Desktop fixture. This writes four entries. Verify in an Odoo shell from the repository root.
+
+~~~python
+exec(open("verify_post.py", encoding="utf-8").read())
+check_post_records(env)
+~~~
