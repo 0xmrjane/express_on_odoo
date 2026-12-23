@@ -292,7 +292,31 @@ class Desktop extends Component {
         const g = this.reconciliation;
         if (g.valid) return this.review("group", "group:" + Math.min(...g.ids), {ids:g.ids});
     }
+    editAmount(row) {
+        this.tab.inspect = null;
+        this.tab.partial = null;
+        this.tab.selected = [];
+        this.tab.slice = {row, value:"", book:row.books?.length === 1 ? String(row.books[0].id) : ""};
+        requestAnimationFrame(() => document.querySelector(".treasury .amount-review")?.scrollIntoView({block:"nearest"}));
+    }
+    get sliceTotals() {
+        const {row, value, book} = this.tab.slice;
+        const entry = row.books?.find(b => b.id === Number(book));
+        const limit = Math.abs(Math.round(row.amount * 100));
+        const other = row.matched ? Math.abs(entry?.cents || 0) : limit;
+        const n = Math.round(Number(value) * 100);
+        return {valid:/^\d+(?:[.]\d{1,2})?$/.test(String(value)) && n > 0 && n < Math.min(limit, other),
+            left: (limit-n)/100, other:(other-n)/100};
+    }
+    submitAmount() {
+        const {row, value, book} = this.tab.slice;
+        if (!this.sliceTotals.valid) return;
+        const payload = {row:row.id, amount:value};
+        if (row.matched) return this.review("undo_amount",row.undoKey,{...payload,ids:row.ids,book:Number(book)});
+        return this.review("split_open","bank:"+row.id,payload);
+    }
     openPartial(row) {
+        this.tab.slice = null;
         this.tab.partial = {row, selected:[]};
         this.tab.inspect = null;
         this.tab.selected = [];
@@ -376,7 +400,7 @@ class Desktop extends Component {
     reviewLabel(action) {
         return {fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
-                partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
+                split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
                 rejected:"ปฏิเสธ", pending:"ส่งคำขอ"}[action];
     }
@@ -389,7 +413,7 @@ class Desktop extends Component {
             const decision = ["approved","rejected"].includes(action);
             await this.orm.call("express.bridge", decision ? "desktop_decide" : "desktop_request",
                 decision ? [target, action === "approved", reason] : [action,target,values,reason]);
-            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; this.tab.partial = null; }
+            if (this.tab.kind === "bankItems") { this.tab.preview = []; this.tab.inspect = null; this.tab.selected = []; this.tab.partial = null; this.tab.slice = null; }
             if (this.tab.kind === "cashbook") { this.tab.amount = ""; this.tab.ref = ""; }
             this.state.posting = null;
             await this.reload();
@@ -569,7 +593,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

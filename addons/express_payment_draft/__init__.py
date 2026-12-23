@@ -7,3 +7,4 @@ from . import approval
 from . import treasury
 
 from . import bank_groups
+from . import bank_amounts

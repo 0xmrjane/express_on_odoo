@@ -112,6 +112,27 @@
      </form>
     </section>
     <p class="neg" t-if="tab.error" t-esc="tab.error"/>
+    <section class="bank-review amount-review" t-if="tab.slice and maker">
+     <t t-set="s" t-value="tab.slice"/>
+     <t t-set="calc" t-value="sliceTotals"/>
+     <strong t-esc="s.row.matched?'ย้อนตามจำนวนเงิน':'แบ่งยอดที่ยังไม่จับคู่'"/>
+     <span t-esc="s.row.bank"/> · <span t-esc="s.row.imported?'Statement':'บัญชี'"/> · <span t-esc="s.row.ref"/> · <b t-esc="money(s.row.amount)"/>
+     <form class="tools" t-on-submit.prevent="submitAmount">
+      <label t-if="s.row.matched">บัญชีที่จะเปิดใหม่
+       <select t-model="s.book"><option value="">เลือกบัญชี</option>
+        <option t-foreach="s.row.books" t-as="b" t-key="b.id" t-att-value="b.id"><t t-esc="b.ref"/> · <t t-esc="money(b.cents/100)"/></option>
+       </select>
+      </label>
+      <label>จำนวนเงิน (บาท) <input name="splitValue" type="number" step="0.01" min="0.01" t-model="s.value" required="required"/></label>
+      <t t-if="calc.valid">
+       <span>คงเหลือ <b t-esc="money(calc.left)"/></span>
+       <span t-if="s.row.matched">บัญชีคงเหลือ <b t-esc="money(calc.other)"/></span>
+      </t>
+      <span t-else="">กรอกยอดบวกที่น้อยกว่ายอดแต่ละแถว</span>
+      <button class="primary" t-att-disabled="state.busy or !calc.valid">ส่งตรวจยอด</button>
+      <button type="button" t-on-click="() => this.tab.slice=null">ยกเลิก</button>
+     </form>
+    </section>
     <section class="bank-review partial-review" t-if="tab.partial and maker">
      <t t-set="p" t-value="tab.partial"/>
      <t t-set="tot" t-value="partialTotals"/>
@@ -151,6 +172,7 @@
       <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/><td>
        <span t-if="i.matched" t-esc="i.peer"/>
        <t t-if="state.data.bankGroups and maker">
+        <button t-if="state.data.bankAmounts" t-att-disabled="state.busy" t-on-click="() => this.editAmount(i)" t-esc="i.matched?'ย้อนตามจำนวนเงิน':'แบ่งยอด'"/>
         <button t-if="i.parts" t-att-disabled="state.busy" t-on-click="() => this.openPartial(i)">ย้อนบางส่วน</button>
         <button t-if="i.matched" t-att-disabled="state.busy" t-on-click="() => this.sendUndo(i)">ย้อนกระทบยอด</button>
         <label t-else=""><input type="checkbox" t-att-checked="tab.selected.includes(i.id)" t-on-change="() => this.toggleBank(i.id)"/> <t t-esc="i.imported?'Statement':'บัญชี'"/></label>

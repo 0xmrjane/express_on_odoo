@@ -23,7 +23,7 @@ class BankWorkflow(models.AbstractModel):
         return self.env["express.bank.group"].search([("company_id", "=", self.env.company.id)])
 
     def _bank_group(self, action, target, values, execute=False):
-        advanced = self.env.cr.dbname == P23
+        advanced = self.env.cr.dbname in (P23, "express_bridge_lab_p24")
         partial = action == "partial_undo"
         if not advanced and (self.env.cr.dbname != P22 or partial):
             raise UserError("Unsupported bank operation")
@@ -60,7 +60,7 @@ class BankWorkflow(models.AbstractModel):
             if (set(whole.ids) != set(ids) or len(bank.statement_id) != len(bank)
                     or (group and group.originals != bank.statement_id)
                     or any(i.statement_id.journal_id != i.journal_id or i.statement_id.date != i.day
-                           or round(i.statement_id.amount * 100) != i.cents
+                           or self._statement_cents(i.statement_id) != i.cents
                            or i.statement_id.move_id.state != "posted" or not i.statement_id.is_reconciled
                            for i in bank)):
                 raise UserError("ต้องย้อนทั้งกลุ่มเดิมที่ยังปิดยอดอยู่")
@@ -129,12 +129,10 @@ class BankWorkflow(models.AbstractModel):
 
     def _reverse_bank(self, rows, bank, expected, group, release=None):
         statements = bank.statement_id
-        counters = statements.move_id.line_ids.filtered(lambda l: l.account_id == expected.account_id)
+        legs = statements | self._bank_offsets(statements)
+        counters = legs.move_id.line_ids.filtered(lambda l: l.account_id == expected.account_id)
         lines = counters | expected
-        partials = lines.matched_debit_ids | lines.matched_credit_ids
-        if (len(counters) != len(bank) or not all(l.reconciled for l in lines)
-                or (partials.debit_move_id | partials.credit_move_id) != lines):
-            raise UserError("การกระทบยอดเปลี่ยนไป กรุณาตรวจสอบใหม่")
+        self._check_links(lines, counters, legs)
         group = group or self._remember_group(rows, statements)
         lines.remove_move_reconcile()
         if release:
@@ -144,11 +142,7 @@ class BankWorkflow(models.AbstractModel):
             kept_bank = bank & keep
             kept_books = keep - kept_bank
             retained = kept_bank.statement_id
-            remaining = kept_books.line_id | counters.filtered(lambda l: l.move_id in retained.move_id)
-            remaining.reconcile()
-            if (not all(l.reconciled for l in remaining)
-                    or not all(st.is_reconciled for st in retained)):
-                raise UserError("ยอดส่วนที่คงไว้ยังปิดไม่ครบ")
+            self._close_remaining(retained, kept_books)
             kept_books.write({"statement_id": retained[0].id})
             self._remember_group(keep, retained)
             rows = release
@@ -158,7 +152,7 @@ class BankWorkflow(models.AbstractModel):
         for row in bank:
             st = row.statement_id
             rev = self._bank_leg(row, expected.account_id, st.partner_id, reverse=True)
-            offset = (st | rev).move_id.line_ids.filtered(lambda l: l.account_id == expected.account_id)
+            offset = (st | rev | self._bank_offsets(st)).move_id.line_ids.filtered(lambda l: l.account_id == expected.account_id)
             offset.reconcile()
             if any(not l.reconciled for l in offset) or not rev.is_reconciled:
                 raise UserError("ย้อนรายการไม่สำเร็จ")

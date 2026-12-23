@@ -208,6 +208,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [วิธีใช้ ขอบเขต และผลทดสอบ Phase 23](docs/phase23.md)
 
+## Bank reconciliation · แบ่งยอดและย้อนตามจำนวนเงิน
+
+เปิด **กระทบยอดธนาคาร** เพื่อแบ่งแถวที่ยังเปิดอยู่ หรือย้อนบางส่วนในแถวที่จับคู่แล้ว เช่น เปิดใหม่ 300 บาทจาก 1,000 บาท คงยอด 700 บาทในเอกสารเดิม ทุกคำขอผ่านผู้อนุมัติอีกคนและตรวจย้อนหลังได้ใน Audit Log
+
+[วิธีทำงาน ตัวอย่าง และผลทดสอบ](docs/bank-amounts.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
