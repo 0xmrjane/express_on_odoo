@@ -163,6 +163,19 @@ Select dates, preview and download **PDF** or **Excel** from each report. Certif
 
 [Phase 17 setup and checks / วิธีทดสอบและข้อจำกัด](docs/lab.md#statements)
 
+## Phase 18 · Withholding register and month close / ทะเบียนภาษีและปิดงวด
+
+Open **ลงบัญชี** to calculate withholding from a base and rate. In **50 ทวิ**, select the posted deduction, verify the payment date and classification, then issue a numbered lab record. Use **ทะเบียน 50 ทวิ** to review both forms by month.
+
+> เลือกเดือนใน ภ.ง.ด.3 ภ.ง.ด.53 หรือ ภ.พ.30 แล้วกดแสดงรายงาน ข้อมูลทดสอบใช้ฐานเงินได้และประเภทแบบสมมติ ห้ามนำไปยื่นจริง
+
+| December 2026 / ธันวาคม 2569 | Base / ฐาน | Tax / ภาษี |
+| --- | ---: | ---: |
+| WHT-000001 · ภ.ง.ด.3 | 24,000.00 | 720.00 |
+| WHT-000002 · ภ.ง.ด.53 | 3,000.00 | 90.00 |
+
+[Period lock and test instructions / วิธีปิดงวดและตรวจยอด](docs/lab.md#register)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -186,6 +199,7 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Journal posting / ลงบัญชี | 4 รายการ · กระทบยอดลูกหนี้และเจ้าหนี้แล้ว · ผลต่างเดบิตเครดิต 0.00 บาท | [verify_post.py](verify_post.py) |
 | Tax reports / รายงานภาษีและบัญชี | ตรวจ 10 รายการ 9 บัญชี · งบทดลองสมดุล | [verify_reports.py](verify_reports.py) |
 | Statements / งบและภาษี | 5 หน้ารายงาน · ตรวจไฟล์ PDF และ Excel รวม 10 ไฟล์ | [verify_statements.py](verify_statements.py) |
+| Register / ทะเบียนภาษี | 2 ใบ · 810 บาท · ล็อกร่าง 5 ใบ | [verify_register.py](verify_register.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

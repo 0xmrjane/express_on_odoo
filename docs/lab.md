@@ -396,3 +396,21 @@ Financial reports use posting dates. The balance sheet includes unclosed earning
 Only the outgoing withholding liability of 720.00 appears in the draft certificate. The 330.00 receivable belongs to the other direction. The lab does not infer the income type, payment date, amount paid or tax IDs from a withholding entry. Missing fields remain marked. Input is temporary and the draft has no issuance register or digital signature.
 
 > ร่าง 50 ทวิแสดงข้อมูลตามรายการหักและพิมพ์ PDF สองฉบับ ใช้ตรวจข้อมูลในฐานทดลองเท่านั้น ตรวจรูปแบบและข้อมูลที่ต้องกรอกกับ [ตัวอย่างกรมสรรพากร](https://www.rd.go.th/fileadmin/tax_pdf/withhold/approve_wh3_081156.pdf) ก่อนพัฒนาระบบออกหนังสือรับรองจริง
+
+<a id="register"></a>
+## Phase 18 · Register and close / ทะเบียนและปิดงวด
+
+Restore Phase 17 as express_bridge_lab_p18 with its filestore. Upgrade express_payment_draft and express_desktop. Use the same accounting administrator on port 8089. Run check_register(page) from verify_register.py with the original December 2026 fixture. It posts one extra THB 90 deduction, issues two numbered lab certificates and sets the company fiscal lock through January 31, 2026.
+
+> ในหน้าลงบัญชี กรอกฐานเงินได้และอัตราเอง ระบบปัดเศษครึ่งขึ้นถึงสตางค์ ในหน้า 50 ทวิ เลือกยอดหักฝั่งจ่าย กรอกฐาน อัตรา ประเภทเงินได้ แบบ และวันที่จ่ายตรงกับรายการหัก ตรวจยอดก่อนออกเลข ข้อมูลทะเบียนเก็บเป็นสำเนา ณ วันออก เลขผู้เสียภาษีที่ขาดยังต้องตรวจสอบ
+
+Use December 2026 for the register and PND summaries. The simulated categories and 3% rate exercise both paths. The lab does not infer taxpayer status. Compare THB 810 to account 251100. January PP30 uses invoice dates and the lab's single 7% rate. Output 2,450 less input 2,282 gives 168 before carryovers. These are review summaries with no electronic filing. See the Revenue Department's [withholding services](https://www.rd.go.th/62978.html) and [PP30 instructions](https://www.rd.go.th/fileadmin/tax_pdf/vat/2568/pp30_010968.pdf).
+
+> ปิดงวดบัญชีใช้วันที่ล็อกสะสมของ Odoo ถึงสิ้นเดือนที่เลือก ตรวจยอดและจำนวน Draft ก่อนยืนยัน เอกสารร่างยังอยู่และ Desktop ป้องกันการผ่านรายการย้อนหลัง การล็อกนี้ไม่สร้างรายการปิดกำไรขาดทุน และผู้มีสิทธิ์จัดการวันที่ล็อกใน Odoo ยังเปลี่ยนการตั้งค่าได้
+
+Run in Odoo shell from the repository root to check balances and rejection of backdated and duplicate requests.
+
+~~~python
+exec(open("verify_register.py", encoding="utf8").read())
+check_register_records(env)
+~~~
