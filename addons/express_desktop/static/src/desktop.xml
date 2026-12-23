@@ -55,12 +55,12 @@
      <table><thead><tr><th>เลขที่</th><th>ประเภท</th><th>วันที่</th><th>คู่ค้า</th><th>บิล</th><th>สถานะ</th><th>ยอดรวม</th></tr></thead>
       <tbody><tr t-foreach="rows" t-as="v" t-key="v.id" t-on-click="() => this.open('vouchers',v)">
        <td><button t-esc="v.code"/></td><td t-esc="v.direction==='inbound'?'รับเงิน':'จ่ายเงิน'"/><td t-esc="v.date"/><td t-esc="v.name"/>
-       <td t-esc="v.allocations.length"/><td><em>Draft</em></td><td t-esc="money(v.amount)"/>
+       <td t-esc="v.allocations.length"/><td><em t-esc="v.state==='canceled'?'ยกเลิกแล้ว':'Draft'"/></td><td t-esc="money(v.amount)"/>
       </tr></tbody>
      </table><p t-if="!rows.length">ไม่พบใบรับหรือจ่ายเงิน</p>
     </t>
     <t t-else="" t-foreach="rows" t-as="v" t-key="v.id">
-     <h4><t t-esc="v.direction==='inbound'?'ใบรับเงิน':'ใบจ่ายเงิน'"/> · <t t-esc="v.name"/> <em>Draft</em></h4>
+     <h4><t t-esc="v.direction==='inbound'?'ใบรับเงิน':'ใบจ่ายเงิน'"/> · <t t-esc="v.name"/> <em t-esc="v.state==='canceled'?'ยกเลิกแล้ว':'Draft'"/></h4>
      <div class="facts"><div><small>วันที่</small><b t-esc="v.date"/></div><div><small>สมุดรายวัน</small><b t-esc="v.journal"/></div><div><small>ผู้สร้าง</small><b t-esc="v.author"/></div><div><small>รวม (บาท)</small><b t-esc="money(v.amount)"/></div></div>
      <table><thead><tr><th>บิลต้นทาง</th><th>ยอดจัดสรรในใบนี้</th></tr></thead>
       <tbody><tr t-foreach="v.allocations" t-as="a" t-key="a.id">
@@ -68,7 +68,28 @@
       </tr></tbody>
      </table>
      <p t-if="v.note" t-esc="v.note"/>
-     <p class="notice">ใบนี้เป็นฉบับร่าง ยังไม่ลงบัญชี ไม่ตัดยอดหนี้ และไม่มีการโอนเงิน</p>
+     <div class="tools" t-if="state.data.can_revise and v.state==='draft'">
+      <button class="primary edit-payment" t-att-disabled="state.busy" t-on-click="() => this.startRevision(v,'edit')">แก้ไขฉบับร่าง</button>
+      <button class="refresh neg cancel-payment" t-att-disabled="state.busy" t-on-click="() => this.startRevision(v,'cancel')">ยกเลิกใบรับ–จ่าย</button>
+     </div>
+     <p class="notice" t-if="v.state==='canceled'">ยกเลิกแล้ว · คืนยอดจัดสรรให้แต่ละบิลแล้ว ตารางด้านบนแสดงข้อมูลเดิมก่อนยกเลิก</p>
+     <p class="notice" t-else="">ใบนี้เป็นฉบับร่าง ยังไม่ลงบัญชี ไม่ตัดยอดหนี้ และไม่มีการโอนเงิน</p>
+     <t t-if="state.data.can_revise">
+      <h4>ประวัติการแก้ไข</h4>
+      <p t-if="!v.history.length">ยังไม่มีการแก้ไข</p>
+      <details t-foreach="v.history" t-as="e" t-key="e.id" class="revision" t-att-open="e_index===0">
+       <summary><b t-esc="e.operation==='cancel'?'ยกเลิก':'แก้ไข'"/> · <t t-esc="e.actor"/> · <t t-esc="e.time"/></summary>
+       <p>เหตุผล · <t t-esc="e.reason"/></p>
+       <table><thead><tr><th>รายการ</th><th>ก่อน</th><th>หลัง</th></tr></thead><tbody>
+        <tr><td>วันที่</td><td t-esc="e.before.date"/><td t-esc="e.after.date"/></tr>
+        <tr><td>สมุดรายวัน</td><td t-esc="e.before.journal"/><td t-esc="e.after.journal"/></tr>
+        <tr><td>หมายเหตุ</td><td t-esc="e.before.note || '-'"/><td t-esc="e.after.note || '-'"/></tr>
+        <tr t-foreach="historyLines(e)" t-as="line" t-key="line.id"><td t-esc="line.code"/><td t-esc="money(line.before)"/><td t-esc="money(line.after)"/></tr>
+        <tr><td>รวมจัดสรร</td><td t-esc="money(e.before.amount)"/><td t-esc="money(e.operation==='cancel'?0:e.after.amount)"/></tr>
+       </tbody></table>
+      </details>
+     </t>
+
     </t>
    </article>
    <t t-elif="planning">
@@ -292,6 +313,34 @@
      <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
      <div class="tools"><button type="button" t-on-click="() => state.voucher=null">กลับ</button>
       <b t-esc="money(v.total/100)+' บาท'"/><button type="submit" class="primary">บันทึกฉบับร่าง</button></div>
+    </fieldset>
+   </form>
+  </div>
+  <div class="draft-shade" t-if="state.revision">
+   <t t-set="f" t-value="state.revision"/><t t-set="editing" t-value="f.operation==='edit'"/>
+   <form role="dialog" aria-modal="true" aria-label="ปรับยอดใบรับจ่าย" t-on-submit.prevent="saveRevision">
+    <fieldset t-att-disabled="state.busy">
+     <h4><t t-esc="editing?'แก้ไข':'ยกเลิก'"/> · <t t-esc="f.v.code"/> · <t t-esc="f.v.name"/></h4>
+     <div class="entry" t-if="editing">
+      <label>วันที่<input type="date" name="day" required="required" t-model="f.day"/></label>
+      <label>สมุดรายวัน<select name="method" required="required" t-model="f.method">
+       <option t-foreach="state.data.methods.filter(m=>m.direction===f.v.direction)" t-as="m" t-key="m.id" t-att-value="m.id.toString()" t-esc="m.name"/>
+      </select></label>
+      <label style="grid-column:span 2">หมายเหตุ<input name="note" maxlength="200" t-model="f.note"/></label>
+     </div>
+     <p class="notice" t-esc="editing?'กรอก 0 เพื่อนำบิลออก ต้องเหลืออย่างน้อยหนึ่งบิลที่มียอดจัดสรร':'คืนยอดที่จัดสรรไว้ทั้งหมดในใบนี้ ใบอื่นและยอดบัญชีจะไม่เปลี่ยนแปลง'"/>
+     <table><thead><tr><th>บิล</th><th>ยอดเดิม</th><th t-if="editing">สูงสุด</th><th t-if="editing">ยอดใหม่</th><th>เหลือจัดสรรหลังบันทึก</th></tr></thead>
+     <tbody><tr t-foreach="f.rows" t-as="r" t-key="r.doc.id">
+      <td t-esc="r.doc.code"/><td t-esc="money(r.old)"/><td t-if="editing" t-esc="money(r.available/100)"/>
+      <td t-if="editing"><input type="number" step="0.01" min="0" t-att-max="r.available/100" required="required" t-att-aria-label="r.doc.code" t-model="r.input"/></td>
+      <td t-esc="money(r.available/100-r.input)"/>
+     </tr></tbody></table>
+     <p><label style="display:block">เหตุผล<input name="reason" maxlength="200" required="required" t-model="f.reason"/></label></p>
+     <p class="neg" role="alert" t-if="state.error" t-esc="state.error"/>
+     <div class="tools"><button type="button" t-on-click="() => state.revision=null">กลับ</button>
+      <b>ยอดจัดสรรใหม่ <t t-esc="money(revisedTotal/100)"/> บาท</b>
+      <button type="submit" class="primary" t-att-disabled="!f.reason.trim() or (editing and !revisedTotal)" t-esc="editing?'บันทึกการแก้ไข':'ยืนยันยกเลิกและคืนยอด'"/>
+     </div>
     </fieldset>
    </form>
   </div>

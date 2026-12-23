@@ -54,6 +54,50 @@ class Desktop extends Component {
         const docs = this.state.data[this.tab.kind === "incoming" ? "sales" : "bills"];
         return Array.from(new Map(docs.map(d => [d.partner, d.name])), ([id,name]) => ({id,name}));
     }
+    startRevision(v, operation) {
+        const kind = v.direction === "inbound" ? "sales" : "bills";
+        const rows = this.state.data[kind].filter(d => d.partner === v.partner).map(doc => {
+            const old = v.allocations.find(a => a.id === doc.id)?.amount || 0;
+            const available = Math.round(doc.amount*100) - creditCents(this.state.data, doc)
+                - Math.round((doc.reserved || 0)*100) + Math.round(old*100);
+            return {doc, old, available, input:operation === "cancel" ? "0" : String(old)};
+        }).filter(r => r.old || (operation === "edit" && r.available > 0));
+        this.state.error = "";
+        this.state.revision = {v, operation, rows, reason:"", day:v.date, note:v.note, method:String(v.method)};
+    }
+    get revisedTotal() {
+        return this.state.revision.rows.reduce((s,r) => s + Math.round(Number(r.input)*100), 0);
+    }
+    historyLines(event) {
+        const rows = new Map();
+        for (const key of ["before","after"]) {
+            for (const line of event[key].lines) {
+                if (!rows.has(line.id)) rows.set(line.id, {id:line.id, code:line.code, before:0, after:0});
+                rows.get(line.id)[key] = line.amount;
+            }
+        }
+        return [...rows.values()];
+    }
+    async saveRevision() {
+        if (this.state.busy) return;
+        const f = this.state.revision;
+        const allocations = f.rows.filter(r => Number(r.input)>0).map(r => ({
+            id:r.doc.id, cents:Math.round(Number(r.input)*100), available:r.available, version:r.doc.version,
+        }));
+        this.state.busy = true;
+        this.state.error = "";
+        try {
+            await this.orm.call("express.bridge", "desktop_revise_payment", [
+                f.v.id, f.v.version, f.operation, f.reason,
+                {allocations, day:f.day, method:Number(f.method), note:f.note},
+            ]);
+            this.state.revision = null;
+            await this.reload();
+        } catch (e) {
+            if (!this.state.revision) throw e;
+            this.state.error = e.data?.message || e.message;
+        } finally { this.state.busy = false; }
+    }
     prepareVoucher() {
         const tab = this.tab;
         const rows = this.plan.rows.filter(r => r.applied > 0);
@@ -232,7 +276,7 @@ class Desktop extends Component {
         if (t.kind === "vouchers") {
             return this.state.data.vouchers.filter(v => t.id ? v.id === t.id :
                 (!t.direction || v.direction === t.direction) &&
-                [v.code,v.name,v.note,...v.allocations.map(a=>a.code)].some(s =>
+                [v.code,v.name,v.note,...v.allocations.map(a=>a.code),...(v.history||[]).flatMap(e=>[e.reason,...e.before.lines.map(l=>l.code)])].some(s =>
                     s.toLowerCase().includes(t.q.trim().toLowerCase())));
         }
         return this.state.data[t.kind].filter(r => t.id ? r.id === t.id :
