@@ -34,7 +34,7 @@ class Desktop(models.AbstractModel):
 
     @api.model
     def desktop_data(self):
-        if not self.env.user.has_group("base.group_system"):
+        if not self.env.su and not self.env.user.has_group("base.group_system"):
             raise AccessError("Administrator access required")
         company = self.env.company
         domain = [("company_id", "=", company.id)]

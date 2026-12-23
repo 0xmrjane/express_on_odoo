@@ -8,6 +8,8 @@ class Posting(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _posting_access(self):
+        if self.env.cr.dbname == "express_bridge_lab_p19":
+            return self.env.su and self.env.company.currency_id.name == "THB"
         return (self.env.cr.dbname in ("express_bridge_lab_p15", "express_bridge_lab_p16", "express_bridge_lab_p17", "express_bridge_lab_p18")
                 and self.env.company.currency_id.name == "THB"
                 and self.env.user.has_group("base.group_system")

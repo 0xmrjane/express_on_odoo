@@ -1,0 +1,14 @@
+<odoo>
+    <record id="group_maker" model="res.groups">
+        <field name="name">Express Desktop / Requester</field>
+    </record>
+    <record id="group_checker" model="res.groups">
+        <field name="name">Express Desktop / Approver</field>
+    </record>
+    <record id="group_reader" model="res.groups">
+        <field name="name">Express Desktop / Auditor</field>
+    </record>
+    <record id="express_desktop.desktop" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_maker')), (4, ref('group_checker')), (4, ref('group_reader'))]"/>
+    </record>
+</odoo>

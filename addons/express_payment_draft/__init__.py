@@ -3,3 +3,4 @@ from . import posting
 from . import reports
 from . import statements
 from . import tax_register
+from . import approval

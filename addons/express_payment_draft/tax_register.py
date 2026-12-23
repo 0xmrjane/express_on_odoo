@@ -18,7 +18,8 @@ class Certificate(models.Model):
     _order = "id desc"
 
     company_id = fields.Many2one("res.company", required=True)
-    line_id = fields.Many2one("account.move.line", required=True, ondelete="restrict")
+    archived_line_id = fields.Many2one("account.move.line", ondelete="restrict")
+    line_id = fields.Many2one("account.move.line", ondelete="restrict")
     serial = fields.Char(required=True)
     form = fields.Selection([("3", "PND3"), ("53", "PND53")], required=True)
     paid = fields.Date(required=True)
@@ -33,7 +34,7 @@ class Register(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _phase18(self):
-        return self.env.cr.dbname == "express_bridge_lab_p18" and self._statement_access()
+        return self.env.cr.dbname in ("express_bridge_lab_p18", "express_bridge_lab_p19") and self._statement_access()
 
     def _guard_tax(self):
         if not self._phase18():
@@ -41,7 +42,7 @@ class Register(models.AbstractModel):
         self.env.cr.execute("SELECT pg_advisory_xact_lock(180043, %s)", [self.env.company.id])
 
     def _certificates(self):
-        return self.env["express.tax.certificate"].sudo().search([("company_id", "=", self.env.company.id)])
+        return self.env["express.tax.certificate"].sudo().search([("company_id", "=", self.env.company.id), ("line_id", "!=", False)])
 
     @api.model
     def desktop_data(self):
