@@ -139,6 +139,14 @@ Open **ลงบัญชี** in the Phase 15 lab. Post the invoice or bill fir
 
 [Journal checks and tax mapping limits / วิธีตรวจยอดและข้อจำกัดบัญชีภาษี](docs/lab.md#posting)
 
+## Phase 16 · Tax accounts and reports / บัญชีภาษีและรายงาน
+
+Open **สมุดรายวัน** to trace posted entries. Select an account in **บัญชีแยกประเภท** to check its opening and running balances. Compare period activity and closing balances in **งบทดลอง**.
+
+> เปิด **ลงบัญชี** แล้วเลือก **หัก ณ ที่จ่าย** ที่บิลค้างชำระ กรอกจำนวนตามเอกสารหนึ่งครั้งต่อบิล ระบบแยกยอดถูกหักและยอดรอนำส่ง พร้อมลดลูกหนี้หรือเจ้าหนี้ตามจำนวนที่บันทึก
+
+[Phase 16 account mapping and checks / ผังบัญชีและวิธีตรวจรายงาน](docs/lab.md#tax-reports)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
@@ -160,6 +168,7 @@ The table summarizes the original lab run. The screenshots above use a separate 
 | Payment drafts / ใบรับ–จ่าย | 4 Draft · 6 รายการจัดสรร · เปิดประวัติหลังโหลดหน้าใหม่ | [verify_payment.py](verify_payment.py) |
 | Voucher revisions / แก้ไขและคืนยอด | แก้ไขและยกเลิก 2 ใบ · 4 เหตุการณ์ · ตรวจยอดหลังโหลดใหม่ | [verify_revision.py](verify_revision.py) |
 | Journal posting / ลงบัญชี | 4 รายการ · กระทบยอดลูกหนี้และเจ้าหนี้แล้ว · ผลต่างเดบิตเครดิต 0.00 บาท | [verify_post.py](verify_post.py) |
+| Tax reports / รายงานภาษีและบัญชี | ตรวจ 10 รายการ 9 บัญชี · งบทดลองสมดุล | [verify_reports.py](verify_reports.py) |
 
 ## Known Limitations / ข้อจำกัดปัจจุบัน
 

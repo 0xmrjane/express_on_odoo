@@ -343,3 +343,36 @@ Run check_post(page) from verify_post.py on the authenticated Desktop fixture. T
 exec(open("verify_post.py", encoding="utf-8").read())
 check_post_records(env)
 ~~~
+
+<a id="tax-reports"></a>
+## Phase 16 · Tax accounts and reports / แยกบัญชีภาษีและตรวจรายงาน
+
+Restore the Phase 15 fixture and filestore to express_bridge_lab_p16. Bind it to localhost port 8087 with cron disabled. Upgrade express_desktop and express_payment_draft. From the repository root run this once in the copy’s Odoo shell.
+
+~~~python
+exec(open("setup_tax_lab.py", encoding="utf-8").read())
+setup_tax_lab(env)
+env.cr.commit()
+~~~
+
+The setup maps both lab VAT taxes, updates 18 drafts and posts two dated corrections for the original VAT lines. Historical reports before the adjustment date retain the original classification. Run check_reports(page) from verify_reports.py in an authenticated Desktop session. It posts one invoice and one bill, records two manual withholding amounts, then compares the three views after reload.
+
+> เลือกช่วงวันที่ในแต่ละแท็บได้อิสระ บัญชีแยกประเภทแสดงยอดยกมาและยอดสะสม งบทดลองแยกยอดเคลื่อนไหวออกจากยอดคงเหลือปลายงวด เลือก **ทุกงวด** เพื่อเทียบกับตารางนี้ รายการปรับปรุง VAT มีผลตั้งแต่วันที่บันทึก
+
+| Account / บัญชี | Debit balance / เดบิต | Credit balance / เครดิต |
+| --- | ---: | ---: |
+| 131000 · Input VAT / ภาษีซื้อ | 2,282.00 | — |
+| 251000 · Output VAT / ภาษีขาย | — | 2,450.00 |
+| 131100 · WHT receivable / ภาษีถูกหัก | 330.00 | — |
+| 251100 · WHT payable / ภาษีรอนำส่ง | — | 720.00 |
+
+Manual withholding is one amount per open bill in this lab. It settles that portion against receivables or payables without a cash movement. The amounts are fixtures. There is no automatic rate selection, certificate generation or tax filing.
+
+> จำนวนหักเป็นข้อมูลสมมติ กรอกได้ครั้งเดียวต่อบิล ไม่มีการจ่ายเงินสดจากปุ่มนี้ ตรวจครบ 10 รายการ ยอดเคลื่อนไหวฝั่งละ 95,217.65 บาท ยอดปลายงวดฝั่งละ 68,332.10 บาท
+
+Verify posted lines, open balances and duplicate protection in Odoo shell.
+
+~~~python
+exec(open("verify_reports.py", encoding="utf-8").read())
+check_accounts(env)
+~~~
