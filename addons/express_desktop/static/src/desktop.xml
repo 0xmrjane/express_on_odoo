@@ -112,11 +112,26 @@
      </form>
     </section>
     <p class="neg" t-if="tab.error" t-esc="tab.error"/>
+    <div class="bank-review" t-if="state.data.bankGroups and maker">
+     <t t-set="g" t-value="reconciliation"/>
+     <strong>จับคู่หลายรายการ</strong> · เลือก Statement และรายการบัญชีในธนาคารเดียวกัน ทิศทางเดียวกัน โดยให้ฝั่งหนึ่งมี 1 รายการ
+     <div class="tools">
+      <span>Statement (<t t-esc="g.bank"/>) <b t-esc="money(g.incoming/100)"/></span>
+      <span>บัญชี (<t t-esc="g.books"/>) <b t-esc="money(g.ledger/100)"/></span>
+      <span>ผลต่าง <b t-esc="money(g.difference/100)"/></span>
+      <button class="primary" t-att-disabled="!g.valid or state.busy" t-on-click="sendGroup">ส่งจับคู่กลุ่ม</button>
+      <button t-on-click="() => this.tab.selected=[]">ล้างที่เลือก</button>
+     </div>
+    </div>
     <table><thead><tr><th>วันที่</th><th>ธนาคาร</th><th>อ้างอิง</th><th>ยอด</th><th>สถานะ</th><th>คู่บัญชี</th></tr></thead>
      <tbody>
       <tr t-foreach="tab.preview" t-as="i" t-key="i.ref"><td t-esc="i.day"/><td t-esc="tab.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td>ตัวอย่าง</td><td/></tr>
       <tr t-foreach="rows" t-as="i" t-key="i.id"><td t-esc="i.day"/><td t-esc="i.bank"/><td t-esc="i.ref"/><td t-esc="money(i.amount)"/><td t-esc="i.matched?'ตรงกัน':i.imported?'รอตรวจ':'รอ Statement'"/><td>
        <span t-if="i.matched" t-esc="i.peer"/>
+       <t t-if="state.data.bankGroups and maker">
+        <button t-if="i.matched" t-att-disabled="state.busy" t-on-click="() => this.sendUndo(i)">ย้อนกระทบยอด</button>
+        <label t-else=""><input type="checkbox" t-att-checked="tab.selected.includes(i.id)" t-on-change="() => this.toggleBank(i.id)"/> <t t-esc="i.imported?'Statement':'บัญชี'"/></label>
+       </t>
        <button t-if="state.data.bankReview and maker and i.imported and !i.matched" t-on-click="() => this.inspectBank(i)">ตรวจสอบ / แก้ไข</button>
       </td></tr>
      </tbody>

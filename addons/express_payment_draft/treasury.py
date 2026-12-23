@@ -13,7 +13,8 @@ from odoo.exceptions import AccessError, UserError
 from .thai_bank import csv_grid, normalize
 
 P21 = "express_bridge_lab_p21"
-LAB = ("express_bridge_lab_p20", P21)
+P22 = "express_bridge_lab_p22"
+LAB = ("express_bridge_lab_p20", P21, P22)
 BANKS = ("BNK1", "BNK2")
 LIQUID = BANKS + ("CSH1", "PETTY")
 ACTIONS = ("fund", "expense", "return_cash", "receive", "pay", "transfer", "statement")
@@ -102,17 +103,30 @@ class Treasury(models.AbstractModel):
             return data
         svc = self._service()
         journals = [svc._journal(code) for code in LIQUID]
-        data["bankReview"] = self.env.cr.dbname == P21
+        data["bankReview"] = self.env.cr.dbname in (P21, P22)
         data["cashbook"] = [dict(code=j.code, name=j.name,
                                  balance=svc._balance(j.default_account_id) / 100) for j in journals]
         data["bankItems"] = [dict(id=i.id, bank=i.journal_id.code, ref=i.reference, day=i.day,
                                   amount=i.cents / 100, imported=i.imported, matched=bool(i.statement_id))
                              for i in svc._cash_items() if i.imported or not i.statement_id]
-        linked = {i.statement_id.id: i for i in svc._cash_items() if not i.imported and i.statement_id}
+        data["bankGroups"] = self.env.cr.dbname == P22
+        items = svc._cash_items()
+        groups = svc._groups() if data["bankGroups"] else []
+        reversed_moves = set()
+        members = {}
+        for g in groups:
+            if g.reversals:
+                reversed_moves.update((g.originals | g.reversals).move_id.ids)
+            else:
+                for st in g.originals:
+                    members[st.id] = g.items
         for row in data["bankItems"]:
             if row["matched"]:
-                peer = linked[svc.env["express.cash.item"].browse(row["id"]).statement_id.id]
-                row["peer"] = f"{peer.day} · {peer.reference}"
+                st = items.browse(row["id"]).statement_id
+                peers = members.get(st.id) or items.filtered(lambda i: i.statement_id == st)
+                row["peer"] = " + ".join(f"{i.day} · {i.reference}" for i in peers if not i.imported)
+                row["ids"] = peers.ids
+                row["undoKey"] = "undo:" + str(min(peers.statement_id.ids))
         accounts = [j.default_account_id.id for j in journals]
         lines = svc.env["account.move.line"].search([
             ("parent_state", "=", "posted"), ("company_id", "=", svc.env.company.id),
@@ -120,13 +134,30 @@ class Treasury(models.AbstractModel):
         transfers = svc.env["express.approval"].search([
             ("company_id", "=", svc.env.company.id), ("state", "=", "approved"),
             ("action", "=", "transfer")]).mapped("target")
-        internal = {i.statement_id.move_id.id for i in svc._cash_items()
-                    if not i.imported and i.reference in transfers and i.statement_id}
-        data["flows"] = [dict(id=l.id, day=l.date, ref=l.move_id.ref or l.name,
-                              bank=next(j.code for j in journals if j.default_account_id == l.account_id),
-                              internal=l.move_id.id in internal or
-                              len(l.move_id.line_ids.filtered(lambda x: x.account_id.id in accounts)) > 1,
-                              amount=l.balance) for l in lines]
+        allocations = {}
+        for i in items:
+            if i.imported and i.statement_id:
+                peers = members.get(i.statement_id.id)
+                if peers:
+                    books = peers.filtered("line_id")
+                    allocations[i.statement_id.move_id.id] = (
+                        [(b.reference, b.cents, b.reference in transfers) for b in books]
+                        if len(books) > 1 else [(i.reference, i.cents, books.reference in transfers)])
+            elif i.statement_id and i.statement_id.id not in members:
+                allocations[i.statement_id.move_id.id] = [(i.reference, i.cents, i.reference in transfers)]
+        data["flows"] = []
+        for line in lines:
+            move = line.move_id
+            if move.id in reversed_moves:
+                continue
+            code = next(j.code for j in journals if j.default_account_id == line.account_id)
+            parts = allocations.get(move.id)
+            if not parts:
+                internal = len(move.line_ids.filtered(lambda x: x.account_id.id in accounts)) > 1
+                parts = [(move.ref or line.name, round(line.balance * 100), internal)]
+            for index, (ref, amount, internal) in enumerate(parts):
+                data["flows"].append(dict(id=f"{line.id}-{index}", day=line.date, ref=ref,
+                                          bank=code, internal=internal, amount=amount / 100))
         return data
 
     @api.model
@@ -152,7 +183,7 @@ class Treasury(models.AbstractModel):
             raise UserError("Check bank and row count")
         seen = set()
         existing = {i.reference for i in self._cash_items() if i.imported and i.journal_id.code == bank}
-        if self.env.cr.dbname == P21:
+        if self.env.cr.dbname in (P21, P22):
             history = self.env["express.approval"].search([
                 ("company_id", "=", self.env.company.id), ("state", "=", "approved"),
                 ("action", "=", "statement")])
@@ -175,7 +206,7 @@ class Treasury(models.AbstractModel):
         return doc
 
     def _review_bank(self, action, target, v, execute=False):
-        if self.env.cr.dbname != P21:
+        if self.env.cr.dbname not in (P21, P22):
             raise AccessError("Phase 21 only")
         items = self._cash_items().filtered(lambda i: not i.statement_id)
         item = items.filtered(lambda i: i.imported and target == f"bank:{i.id}")
@@ -206,6 +237,8 @@ class Treasury(models.AbstractModel):
         return f"{old} → {day} · {ref} · {amount / 100:,.2f}"
 
     def _describe(self, action, target, values):
+        if action in ("group", "unmatch"):
+            return self._bank_group(action, target, values)
         if action in ("pair", "correct"):
             return self._review_bank(action, target, values)
         if action not in ACTIONS or self.env.cr.dbname not in LAB:
@@ -271,6 +304,8 @@ class Treasury(models.AbstractModel):
 
     def _execute_request(self, req):
         op, v = req.action, req.payload
+        if op in ("group", "unmatch"):
+            return self._bank_group(op, req.target, v, execute=True)
         if op in ("pair", "correct"):
             return self._review_bank(op, req.target, v, execute=True)
         if op not in ACTIONS or self.env.cr.dbname not in LAB:

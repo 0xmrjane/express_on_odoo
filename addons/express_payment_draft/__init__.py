@@ -5,3 +5,5 @@ from . import statements
 from . import tax_register
 from . import approval
 from . import treasury
+
+from . import bank_groups

@@ -196,6 +196,12 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [รูปแบบไฟล์ วิธีตรวจคู่ ข้อจำกัด และผลทดสอบ](docs/phase21.md)
 
+## Phase 22 · Group matching and reversal / จับคู่กลุ่มและย้อนกระทบยอด
+
+ใน **กระทบยอดธนาคาร** เลือกหลายรายการฝั่ง Statement หรือฝั่งบัญชี ตรวจผลต่าง แล้วส่งให้ผู้อนุมัติอีกคนตรวจสอบ ย้อนทั้งกลุ่มเพื่อเปิดรายการให้จับคู่ใหม่ได้ พร้อมเลขเอกสารใน Audit Log
+
+[วิธีใช้ เงื่อนไขการย้อน และผลทดสอบ](docs/phase22.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.
