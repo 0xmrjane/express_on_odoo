@@ -176,3 +176,13 @@
     .od-days td:not(:first-child):not(:last-child) { text-align: right; }
     .od-available { font-weight: 700; background: #dff3ee; }
 }
+
+.edesk .orders {
+    label {display:grid;gap:5px;}
+    input[type=number] {width:100px;}
+    select {max-width:310px;}
+    summary {cursor:pointer;color:#087e78;font-weight:700;}
+    details[open] {min-width:260px;white-space:normal;}
+    button:disabled {opacity:.5;}
+    .tools {flex-wrap:wrap;}
+}

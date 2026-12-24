@@ -44,7 +44,7 @@ function draw(){
  const tr=put(head,'tr','');for(const v of h)put(tr,'th',v);
  for(const r of hits){const row=put(body,'tr','');for(const v of r){
   const cell=put(row,'td',v||'—');
-  if(/^verify_[a-z_]+\.py$/.test(v)){cell.textContent='';put(cell,'a',v).href='https://github.com/0xmrjane/express_on_odoo/blob/138ef66/'+v}
+  if(/^verify_[a-z_]+\.py$/.test(v)){cell.textContent='';put(cell,'a',v).href='https://github.com/0xmrjane/express_on_odoo/blob/main/'+v}
   if(['งานหลัก','ครบ'].includes(v))cell.className='good';if(v==='ยังไม่พบ')cell.className='gap'
  }}
 }

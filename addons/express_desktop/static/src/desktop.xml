@@ -49,6 +49,63 @@
       </article></div>
     </div>
    </t>
+   <article t-elif="['quotes','saleOrders','purchaseOrders'].includes(tab.kind)" class="financial orders">
+    <t t-set="buy" t-value="tab.kind==='purchaseOrders'"/>
+    <t t-set="quote" t-value="tab.kind==='quotes'"/>
+    <t t-set="f" t-value="tab.order"/>
+    <form t-if="f" t-on-submit.prevent="() => this.saveOrder(f)">
+     <h4 t-esc="f.code || 'สร้าง'+tab.title"/>
+     <div class="tools">
+      <label><t t-esc="buy?'ผู้จำหน่าย':'ลูกค้า'"/>
+       <select name="partner" required="required" t-model="f.partner">
+        <option value="">เลือกคู่ค้า</option>
+        <option t-foreach="buy?state.data.vendors:state.data.customers" t-as="p" t-key="p.id" t-att-value="p.id"><t t-esc="p.code"/> · <t t-esc="p.name"/></option>
+       </select>
+      </label>
+      <label>คลัง<select name="wh" t-model="f.wh"><option>EX01</option><option>EX02</option></select></label>
+      <label t-if="buy or quote"><t t-esc="buy?'กำหนดรับสินค้า':'เสนอราคาถึง'"/>
+       <input type="date" required="required" t-model="f.due" t-att-min="state.data.today"/>
+      </label>
+     </div>
+     <table><thead><tr><th>สินค้า</th><th>จำนวน</th><th>ราคา / หน่วย</th><th>ลด %</th><th>ก่อน VAT</th><th/></tr></thead>
+      <tbody><tr t-foreach="f.lines" t-as="l" t-key="l_index">
+       <td><select name="product" required="required" t-model="l.product"><option value="">เลือกสินค้า</option>
+        <option t-foreach="state.data.products" t-as="p" t-key="p.id" t-att-value="p.id"><t t-esc="p.code"/> · <t t-esc="p.name"/></option></select></td>
+       <td><input name="qty" type="number" required="required" min="0.01" step="0.01" t-model="l.qty"/></td>
+       <td><input name="price" type="number" required="required" min="0" step="0.01" t-model="l.price"/></td>
+       <td><input name="discount" type="number" required="required" min="0" max="100" step="0.01" t-model="l.discount"/></td>
+       <td t-esc="money(l.price*l.qty*(1-l.discount/100))"/>
+       <td><button type="button" t-att-disabled="f.lines.length===1" t-on-click="() => f.lines.splice(l_index,1)">ลบ</button></td>
+      </tr></tbody>
+     </table>
+     <div class="tools"><button type="button" t-on-click="orderLine">+ เพิ่มสินค้า</button>
+      <span>บาท · VAT 7% แยกนอก · ตรวจยอดสุทธิหลังบันทึก</span>
+      <button type="button" t-on-click="() => tab.order=null">ปิด</button>
+      <button class="primary" type="submit" t-att-disabled="state.busy">บันทึกร่าง</button>
+     </div>
+    </form>
+    <t t-else="">
+     <div class="tools"><input type="search" placeholder="ค้นหาเลขที่หรือคู่ค้า" t-model="tab.q"/>
+      <button t-if="maker" class="primary" t-on-click="() => this.orderEdit()">+ สร้าง<t t-esc="tab.title"/></button>
+     </div>
+     <p t-if="quote">เมื่ออนุมัติแล้ว เอกสารจะย้ายไปใบสั่งขายโดยใช้เลขเดิม</p>
+     <p t-if="!rows.length">ไม่พบเอกสาร</p>
+     <table t-else=""><thead><tr><th>เอกสาร / รายการ</th><th>คู่ค้า</th><th>คลัง</th><th>ก่อนภาษี</th><th>VAT</th><th>รวมบาท</th><th>สถานะ</th><th/></tr></thead>
+      <tbody><tr t-foreach="rows" t-as="r" t-key="r.id" t-att-data-code="r.code">
+       <td><details><summary t-esc="r.code"/>
+        <div t-foreach="r.lines" t-as="l" t-key="l_index"><t t-esc="l.name"/> · <t t-esc="l.qty"/> × <t t-esc="money(l.price)"/> ลด <t t-esc="l.discount"/>% = <t t-esc="money(l.subtotal)"/></div>
+       </details><small t-esc="r.date"/><div t-if="r.due and (buy or quote)"><t t-esc="buy?'รับ ':'ถึง '"/><t t-esc="r.due"/></div></td>
+       <td t-esc="r.name"/><td t-esc="r.wh"/><td t-esc="money(r.base)"/><td t-esc="money(r.tax)"/><td t-esc="money(r.amount)"/>
+       <td><b t-esc="r.pending?'รออนุมัติ':r.state==='draft'?'ร่าง':r.state==='cancel'?'ยกเลิก':'ยืนยันแล้ว'"/><div t-esc="r.pickings"/></td>
+       <td><t t-if="maker and r.state==='draft' and !r.pending">
+        <button t-on-click="() => this.orderEdit(r)">แก้ไข</button>
+        <button class="primary" t-on-click="() => this.requestOrder(r)"><t t-esc="quote?'ขออนุมัติเป็นใบสั่งขาย':'ขออนุมัติ'"/></button>
+        <button t-on-click="() => this.saveOrder(r,true)">ยกเลิกร่าง</button>
+       </t></td>
+      </tr></tbody>
+     </table>
+    </t>
+   </article>
    <article t-elif="tab.kind==='cashbook'" class="financial treasury">
     <div class="facts"><div t-foreach="rows" t-as="j" t-key="j.code"><small><t t-esc="j.code"/> · <t t-esc="j.name"/></small><b t-esc="money(j.balance)"/></div></div>
     <p class="notice">ยอดตามบัญชี · ธนาคารแสดงยอดหลังจับคู่ Statement · ฐานทดลอง ไม่มีการสั่งโอนเงินจริง</p>

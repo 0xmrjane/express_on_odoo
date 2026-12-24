@@ -11,8 +11,8 @@ from .treasury import cents
 
 RESERVATIONS = "express_bridge_lab_p29"
 POSTING = "express_bridge_lab_p30"
-CORRECTIONS = "express_bridge_lab_p31"
-LAB = ("express_bridge_lab_p28", RESERVATIONS, POSTING, CORRECTIONS)
+CORRECTIONS = ("express_bridge_lab_p31", "express_bridge_lab_p33")
+LAB = ("express_bridge_lab_p28", RESERVATIONS, POSTING, *CORRECTIONS)
 
 
 class AccountMove(models.Model):
@@ -95,7 +95,7 @@ class ODHistory(models.AbstractModel):
             "&", ("journal_id", "=", journal.id), ("move_id.statement_line_id", "!=", False)])
 
     def _od_correction(self, target, values):
-        if self.env.cr.dbname != CORRECTIONS or not isinstance(values, dict):
+        if self.env.cr.dbname not in CORRECTIONS or not isinstance(values, dict):
             raise UserError("ไม่รองรับการแก้เวลา")
         journal = self._od_journal(values.get("bank"))
         mid = values.get("move")
@@ -130,7 +130,7 @@ class ODHistory(models.AbstractModel):
         journal = self._od_journal(code)
         deltas = defaultdict(lambda: [0, 0, 0])
         details = []
-        exact = self.env.cr.dbname in (POSTING, CORRECTIONS)
+        exact = self.env.cr.dbname in (POSTING, *CORRECTIONS)
 
         def posting_day(line):
             if not exact:
@@ -207,9 +207,9 @@ class ODHistory(models.AbstractModel):
             ("company_id", "=", svc.env.company.id), ("action", "=", "od_alert"),
             ("state", "=", "pending")])
         data["odToday"] = (fields.Datetime.now() + timedelta(hours=7)).date().isoformat()
-        data["odReservations"] = self.env.cr.dbname in (RESERVATIONS, POSTING, CORRECTIONS)
-        data["odPosting"] = self.env.cr.dbname in (POSTING, CORRECTIONS)
-        data["odCorrections"] = self.env.cr.dbname == CORRECTIONS
+        data["odReservations"] = self.env.cr.dbname in (RESERVATIONS, POSTING, *CORRECTIONS)
+        data["odPosting"] = self.env.cr.dbname in (POSTING, *CORRECTIONS)
+        data["odCorrections"] = self.env.cr.dbname in CORRECTIONS
         time_pending = set()
         if data["odCorrections"]:
             time_pending = set(svc.env["express.approval"].search([

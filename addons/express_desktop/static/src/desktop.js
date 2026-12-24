@@ -548,7 +548,7 @@ class Desktop extends Component {
     get maker() { return this.state.data.roles?.includes("maker"); }
     get checker() { return this.state.data.roles?.includes("checker"); }
     reviewLabel(action) {
-        return {od_time:"แก้เวลาลงบัญชี OD", od_alert:"เกณฑ์เตือน OD", od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
+        return {order_confirm:"ยืนยันคำสั่งซื้อขาย", od_time:"แก้เวลาลงบัญชี OD", od_alert:"เกณฑ์เตือน OD", od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
                 reduce_adjustment:"ย้อนบางส่วนพร้อมส่วนต่าง", adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
@@ -708,6 +708,10 @@ class Desktop extends Component {
         this.state.busy = true;
         try {
             this.state.data = await this.orm.call("express.bridge", "desktop_data", []);
+            if (this.state.data.quotes) this.menu = {
+                home:this.menu.home, quotes:["ใบเสนอราคา","file-text-o"], saleOrders:["ใบสั่งขาย","shopping-basket"],
+                purchaseOrders:["ใบสั่งซื้อ","cart-plus"], ...this.menu,
+            };
             if (this.state.data.vouchers) {
                 this.menu.incoming[0] = "ใบรับเงิน";
                 this.menu.outgoing[0] = "ใบจ่ายเงิน";
@@ -745,6 +749,36 @@ class Desktop extends Component {
             }
             this.state.time = new Date().toLocaleTimeString("th-TH");
         } finally { this.state.busy = false; }
+    }
+    orderEdit(row=null) {
+        const t = this.tab;
+        t.order = row ? JSON.parse(JSON.stringify(row)) : {
+            kind:t.kind, partner:"", wh:"EX01", due:this.state.data.today, lines:[],
+        };
+        if (!row) this.orderLine();
+    }
+    orderLine() {
+        this.tab.order.lines.push({product:"",qty:1,price:0,discount:0});
+    }
+    async saveOrder(row, cancel=false) {
+        if (this.state.busy || (cancel && !window.confirm("ยกเลิกร่าง " + row.code + "?"))) return;
+        const t = this.tab;
+        this.state.busy = true;
+        try {
+            const vals = {kind:row.kind,id:row.id,version:row.version,wh:row.wh,due:row.due,
+                partner:Number(row.partner),lines:row.lines.map(l=>({product:Number(l.product),
+                    qty:Number(l.qty),price:Number(l.price),discount:Number(l.discount)}))};
+            await this.orm.call("express.bridge","desktop_order",[vals,cancel]);
+            t.order = null;
+            t.q = "";
+            await this.reload();
+        } catch(e) {
+            window.alert(e.data?.message || e.message);
+        } finally { this.state.busy = false; }
+    }
+    requestOrder(row) {
+        const {kind,id,version} = row;
+        return this.review("order_confirm",kind+":"+id,{kind,id,version});
     }
     get tab() { return this.state.tabs.find(t => t.key === this.state.active); }
     open(kind, row=null) {

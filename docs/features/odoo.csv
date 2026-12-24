@@ -1,4 +1,4 @@
-﻿XML ID,เมนู Odoo,โมเดล
+﻿xmlid,menu,model
 account.account_account_menu,Accounting,
 account.account_analytic_def_account,Analytic Accounts,account.analytic.account
 account.account_analytic_plan_menu,Analytic Plans,account.analytic.plan
@@ -179,10 +179,66 @@ phone_validation.phone_blacklist_menu,Phone Blacklist,phone.blacklist
 phone_validation.phone_menu_main,Phone / SMS,
 privacy_lookup.pricacy_log_menu,Privacy Logs,privacy.log
 privacy_lookup.privacy_menu,Privacy,
+purchase.menu_procurement_management,Orders,
+purchase.menu_procurement_management_supplier_name,Vendors,res.partner
+purchase.menu_procurement_partner_contact_form,Products,product.template
+purchase.menu_product_attribute_action,Attributes,product.attribute
+purchase.menu_product_category_config_purchase,Product Categories,product.category
+purchase.menu_product_in_config_purchase,Products,
+purchase.menu_product_pricelist_action2_purchase,Vendor Pricelists,product.supplierinfo
+purchase.menu_purchase_config,Configuration,
+purchase.menu_purchase_form_action,Purchase Orders,purchase.order
+purchase.menu_purchase_general_settings,Settings,res.config.settings
+purchase.menu_purchase_products,Products,
+purchase.menu_purchase_rfq,Requests for Quotation,purchase.order
+purchase.menu_purchase_root,Purchase,
+purchase.menu_purchase_uom_categ_form_action,Units of Measure Categories,uom.category
+purchase.menu_unit_of_measure_in_config_purchase,Units of Measures,
+purchase.product_product_menu,Product Variants,product.product
+purchase.purchase_report,Purchase,purchase.report
+purchase.purchase_report_main,Reporting,
 resource.menu_resource_calendar,Working Schedules,resource.calendar
 resource.menu_resource_config,Resource,
 resource.menu_resource_resource,Resources,resource.resource
 resource.menu_view_resource_calendar_leaves_search,Resource Time Off,resource.calendar.leaves
+sale.menu_product_attribute_action,Attributes,product.attribute
+sale.menu_product_categories,Product Categories,product.category
+sale.menu_product_combos,Combo Choices,product.combo
+sale.menu_product_pricelist_main,Pricelists,product.pricelist
+sale.menu_product_tags,Product Tags,product.tag
+sale.menu_product_template_action,Products,product.template
+sale.menu_product_uom_categ_form_action,Units of Measure Categories,uom.category
+sale.menu_product_uom_form_action,Units of Measure,uom.uom
+sale.menu_products,Product Variants,product.product
+sale.menu_reporting_customer,Customers,sale.report
+sale.menu_reporting_product,Products,sale.report
+sale.menu_reporting_sales,Sales,sale.report
+sale.menu_reporting_salespeople,Salespersons,sale.report
+sale.menu_sale_config,Configuration,
+sale.menu_sale_general_settings,Settings,res.config.settings
+sale.menu_sale_invoicing,To Invoice,
+sale.menu_sale_order,Orders,sale.order
+sale.menu_sale_order_invoice,Orders to Invoice,sale.order
+sale.menu_sale_order_upselling,Orders to Upsell,sale.order
+sale.menu_sale_quotations,Quotations,sale.order
+sale.menu_sale_report,Reporting,
+sale.menu_sales_config,Sales Orders,
+sale.menu_tag_config,Tags,crm.tag
+sale.next_id_16,Units of Measure,
+sale.payment_menu,Online Payments,
+sale.payment_method_menu,Payment Methods,payment.method
+sale.payment_provider_menu,Payment Providers,payment.provider
+sale.payment_token_menu,Payment Tokens,payment.token
+sale.payment_transaction_menu,Payment Transactions,payment.transaction
+sale.prod_config_main,Products,
+sale.product_menu_catalog,Products,
+sale.report_sales_team,Sales Teams,crm.team
+sale.res_partner_menu,Customers,res.partner
+sale.sale_menu_config_activities,Activities,
+sale.sale_menu_config_activity_plan,Activity Plans,mail.activity.plan
+sale.sale_menu_config_activity_type,Activity Types,mail.activity.type
+sale.sale_order_menu,Orders,
+sale.sales_team_config,Sales Teams,crm.team
 sms.sms_sms_menu,SMS,sms.sms
 sms.sms_template_menu,SMS Templates,sms.template
 snailmail.menu_snailmail_letters,Snailmail Letters,snailmail.letter
@@ -234,4 +290,9 @@ stock.stock_move_line_menu,Moves History,stock.move.line
 stock.stock_move_menu,Moves Analysis,stock.move
 stock.stock_picking_type_menu,Overview,stock.picking.type
 stock_account.menu_valuation,Valuation,stock.valuation.layer
+utm.marketing_utm,UTMs,
+utm.menu_link_tracker_root,Link Tracker,
+utm.menu_utm_campaign_act,Campaigns,utm.campaign
+utm.menu_utm_medium,Mediums,utm.medium
+utm.menu_utm_source,Sources,utm.source
 web_tour.menu_tour_action,Tours,web_tour.tour

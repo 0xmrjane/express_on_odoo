@@ -13,6 +13,7 @@ from odoo.exceptions import AccessError, UserError
 from .thai_bank import csv_grid, normalize
 
 P21 = "express_bridge_lab_p21"
+P33 = "express_bridge_lab_p33"
 P31 = "express_bridge_lab_p31"
 P30 = "express_bridge_lab_p30"
 P29 = "express_bridge_lab_p29"
@@ -23,7 +24,7 @@ P25 = "express_bridge_lab_p25"
 P24 = "express_bridge_lab_p24"
 P23 = "express_bridge_lab_p23"
 P22 = "express_bridge_lab_p22"
-LAB = ("express_bridge_lab_p20", P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31)
+LAB = ("express_bridge_lab_p20", P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P33)
 BANKS = ("BNK1", "BNK2")
 LIQUID = BANKS + ("CSH1", "PETTY")
 ACTIONS = ("fund", "expense", "return_cash", "receive", "pay", "transfer", "statement")
@@ -112,17 +113,17 @@ class Treasury(models.AbstractModel):
             return data
         svc = self._service()
         journals = [svc._journal(code) for code in LIQUID]
-        data["bankReview"] = self.env.cr.dbname in (P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31)
+        data["bankReview"] = self.env.cr.dbname in (P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P33)
         data["cashbook"] = [dict(code=j.code, name=j.name,
                                  balance=svc._balance(j.default_account_id) / 100) for j in journals]
         data["bankItems"] = [dict(id=i.id, bank=i.journal_id.code, ref=i.reference, day=i.day,
                                   amount=i.cents / 100, imported=i.imported, matched=bool(i.statement_id))
                              for i in svc._cash_items() if i.imported or not i.statement_id]
-        data["bankGroups"] = self.env.cr.dbname in (P22, P23, P24, P25, P26, P27, P28, P29, P30, P31)
-        data["bankMany"] = self.env.cr.dbname in (P23, P24, P25, P26, P27, P28, P29, P30, P31)
-        data["bankAmounts"] = self.env.cr.dbname in (P24, P25, P26, P27, P28, P29, P30, P31)
-        data["bankDifferences"] = self.env.cr.dbname in (P25, P26, P27, P28, P29, P30, P31)
-        data["multiCharges"] = self.env.cr.dbname in (P26, P27, P28, P29, P30, P31)
+        data["bankGroups"] = self.env.cr.dbname in (P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P33)
+        data["bankMany"] = self.env.cr.dbname in (P23, P24, P25, P26, P27, P28, P29, P30, P31, P33)
+        data["bankAmounts"] = self.env.cr.dbname in (P24, P25, P26, P27, P28, P29, P30, P31, P33)
+        data["bankDifferences"] = self.env.cr.dbname in (P25, P26, P27, P28, P29, P30, P31, P33)
+        data["multiCharges"] = self.env.cr.dbname in (P26, P27, P28, P29, P30, P31, P33)
         limits = {}
         adjustments = {}
         if data["bankDifferences"]:
@@ -246,7 +247,7 @@ class Treasury(models.AbstractModel):
             raise UserError("Check bank and row count")
         seen = set()
         existing = {i.reference for i in self._cash_items() if i.imported and i.journal_id.code == bank}
-        if self.env.cr.dbname in (P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31):
+        if self.env.cr.dbname in (P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P33):
             history = self.env["express.approval"].search([
                 ("company_id", "=", self.env.company.id), ("state", "=", "approved"),
                 ("action", "=", "statement")])
@@ -269,7 +270,7 @@ class Treasury(models.AbstractModel):
         return doc
 
     def _review_bank(self, action, target, v, execute=False):
-        if self.env.cr.dbname not in (P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31):
+        if self.env.cr.dbname not in (P21, P22, P23, P24, P25, P26, P27, P28, P29, P30, P31, P33):
             raise AccessError("Phase 21 only")
         items = self._cash_items().filtered(lambda i: not i.statement_id)
         item = items.filtered(lambda i: i.imported and target == f"bank:{i.id}")

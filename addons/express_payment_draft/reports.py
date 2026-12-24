@@ -8,7 +8,7 @@ class Reports(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _tax_lab(self):
-        return self.env.cr.dbname in ("express_bridge_lab_p16", "express_bridge_lab_p17", "express_bridge_lab_p18", "express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30", "express_bridge_lab_p31") and self._posting_access()
+        return self.env.cr.dbname in ("express_bridge_lab_p16", "express_bridge_lab_p17", "express_bridge_lab_p18", "express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30", "express_bridge_lab_p31", "express_bridge_lab_p33") and self._posting_access()
 
     @api.model
     def desktop_data(self):
