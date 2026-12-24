@@ -487,8 +487,15 @@ class Desktop extends Component {
                 if (day < detail.day && !p && !c) changes = [];
             }
         }
-        return {rows:rows.reverse(),peak,breaches,holds,incomplete,detail,changes,
+        const legacy = (bank.legacy || []).filter(m =>
+            m.estimates.some(time => time.startsWith(t.historyMonth + "-")));
+        return {legacy,rows:rows.reverse(),peak,breaches,holds,incomplete,detail,changes,
             consistent:detail && p === detail.pending && c === detail.clearing};
+    }
+    requestPostingTime(move) {
+        return this.review("od_time", "ODTime:" + move.id, {
+            bank:this.tab.historyBank, move:move.id, time:this.tab.times[move.id],
+        });
     }
     requestThreshold() {
         const t = this.tab;
@@ -541,7 +548,7 @@ class Desktop extends Component {
     get maker() { return this.state.data.roles?.includes("maker"); }
     get checker() { return this.state.data.roles?.includes("checker"); }
     reviewLabel(action) {
-        return {od_alert:"เกณฑ์เตือน OD", od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
+        return {od_time:"แก้เวลาลงบัญชี OD", od_alert:"เกณฑ์เตือน OD", od_limit:"ปรับวงเงิน OD", blocked:"บล็อกวงเงิน OD", fund:"เติมเงินสดย่อย",expense:"จ่ายเงินสดย่อย",return_cash:"คืนเงินสดย่อย",
                 receive:"รับผ่านธนาคาร",pay:"จ่ายผ่านธนาคาร",transfer:"โอนระหว่างธนาคาร",
                 reduce_adjustment:"ย้อนบางส่วนพร้อมส่วนต่าง", adjustment:"ลงบัญชีส่วนต่าง", undo_adjustment:"ย้อนส่วนต่างและกระทบยอด", split_open:"แบ่งยอด", undo_amount:"ย้อนตามจำนวนเงิน", partial_undo:"ย้อนบางส่วน", group:"จับคู่แบบกลุ่ม", unmatch:"ย้อนกระทบยอด", pair:"ยืนยันคู่ธนาคาร", correct:"แก้ไข Statement", statement:"นำเข้า Statement",post:"ลงบัญชี", withhold:"หักภาษี", cancel:"ยกเลิก 50 ทวิ", replace:"ออก 50 ทวิแทน",
                 issue:"ออก 50 ทวิ", close:"ปิดงวด", reopen:"เปิดงวด", approved:"อนุมัติ",
@@ -744,7 +751,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",detailDay:"",historyBank:"BNK1",documentView:false,historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",times:{},detailDay:"",historyBank:"BNK1",documentView:false,historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

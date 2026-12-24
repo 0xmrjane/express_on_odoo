@@ -102,6 +102,24 @@
       <p t-else="">ยอดตามวันที่เอกสาร ไม่รวมเงินกันไว้ · วงเงินและเกณฑ์สิ้นวันตามเวลาไทย วันนี้เป็นยอดระหว่างวัน</p>
       <t t-if="rep.holds and state.data.odPosting">
        <p>ใช้เวลาลงบัญชีจริง (ไทย) · เลือกวันที่เพื่อดูเงินกันไว้ · * รายการเก่าที่ไม่มีเวลาโพสต์ใช้เวลาสร้างแทน อาจกระทบยอดยกมา</p>
+       <details class="od-legacy" t-if="state.data.odCorrections">
+        <summary>ตรวจสอบเวลา * เดือนนี้ · <t t-esc="rep.legacy.length"/> ใบ</summary>
+        <p t-if="!rep.legacy.length">ไม่มีรายการที่ต้องตรวจสอบในเดือนนี้</p>
+        <t t-else="">
+         <p>ตรวจหลักฐานก่อนระบุเวลาลงบัญชีจริงตามเวลาไทย ใส่แหล่งอ้างอิงในเหตุผล เมื่ออนุมัติแล้วจะใช้เวลานี้ทุกบรรทัดของใบสำคัญ โดยไม่เปลี่ยนวันที่เอกสาร</p>
+         <div class="od-scroll"><table>
+          <thead><tr><th>ใบสำคัญ / อ้างอิง</th><th>วันที่เอกสาร</th><th>สร้างเมื่อ</th><th>เวลาโดยประมาณ *</th><th>เวลาจริง (ไทย)</th></tr></thead>
+          <tbody><tr t-foreach="rep.legacy" t-as="m" t-key="m.id" t-att-data-move="m.id">
+           <td><b t-esc="m.name"/> <t t-esc="m.ref"/></td><td t-esc="m.date"/><td t-esc="m.created"/>
+           <td t-esc="m.estimates.join(', ')"/>
+           <td t-if="m.pending">รออนุมัติ</td>
+           <td t-elif="maker"><input aria-label="เวลาลงบัญชีจริง" type="datetime-local" step="1" t-model="tab.times[m.id]"/>
+            <button type="button" t-att-disabled="state.busy or !tab.times[m.id]" t-on-click="() => this.requestPostingTime(m)">ขอแก้เวลา</button></td>
+           <td t-else="">รอตรวจสอบ</td>
+          </tr></tbody>
+         </table></div>
+        </t>
+       </details>
        <section class="od-detail" t-if="rep.detail">
         <button type="button" t-on-click="() => this.tab.detailDay = ''">ปิดรายละเอียด</button>
         <strong> เงินกันไว้ <t t-esc="tab.historyBank"/> · <t t-esc="rep.detail.day"/></strong>

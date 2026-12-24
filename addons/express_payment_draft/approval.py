@@ -4,7 +4,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
-LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30")
+LAB = ("express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30", "express_bridge_lab_p31")
 
 
 class Approval(models.Model):
@@ -168,8 +168,8 @@ class Workflow(models.AbstractModel):
         service._guard_tax()
         if not isinstance(reason, str) or not reason.strip() or not isinstance(target, str) or not target:
             raise UserError("Specify target and reason")
-        controlled = self.env.cr.dbname in ("express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30") and action in ("pay", "transfer", "od_limit")
-        if controlled or (self.env.cr.dbname in ("express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30") and action == "od_alert"):
+        controlled = self.env.cr.dbname in ("express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30", "express_bridge_lab_p31") and action in ("pay", "transfer", "od_limit")
+        if controlled or (self.env.cr.dbname in ("express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30", "express_bridge_lab_p31") and action in ("od_alert", "od_time")):
             service._od_lock()
         summary = service._describe(action, target, values)
         model = service.env["express.approval"]
@@ -196,7 +196,7 @@ class Workflow(models.AbstractModel):
             ("company_id", "=", service.env.company.id), ("id", "=", request_id), ("state", "=", "pending")])
         if not req or req.maker_id.id == self.env.uid or not note.strip():
             raise AccessError("Independent review and a reason are required")
-        od_lab = self.env.cr.dbname in ("express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30")
+        od_lab = self.env.cr.dbname in ("express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29", "express_bridge_lab_p30", "express_bridge_lab_p31")
         if od_lab:
             service._od_lock()
         result = ""

@@ -48,6 +48,27 @@ def run():
             menu(maker,"เงินสดและธนาคาร")
             return maker.locator(".od-panel")
 
+        if os.getenv("OD_CORRECTION_TEST"):
+            def legacy():
+                box = cash()
+                box.locator("summary").first.click()
+                box.locator("[name=historyBank]").select_option("BNK2")
+                box.locator(".od-legacy summary").click()
+                return box.locator('[data-move="230"]')
+
+            for decision in ("ปฏิเสธ", "อนุมัติ"):
+                item = legacy()
+                expect(item).to_contain_text("BNK2/2026/00022")
+                item.locator("input").fill("2026-12-24T07:17:01")
+                item.locator("button").click()
+                expect(maker.locator("article")).to_contain_text("07:17:01")
+                decide(decision)
+                expect(checker.locator("article")).to_contain_text("07:17:01")
+            expect(legacy()).to_have_count(0)
+            print("Legacy review, rejection, approval, audit and removal OK")
+            browser.close()
+            return
+
         from datetime import date
         today = date.today().isoformat()
         ref = os.getenv("BANK_TEST_REF", "HOLD29")
@@ -55,7 +76,7 @@ def run():
         posting = os.getenv("POSTING_TEST")
         def report(pending, clearing, available):
             box = cash()
-            box.locator("summary").click()
+            box.locator("summary").first.click()
             box.locator("[name=historyBank]").select_option("BNK2")
             row = box.locator(f'[data-day="{today}"]')
             expect(row.locator(".held-pending")).to_have_text(pending)
