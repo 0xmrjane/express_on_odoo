@@ -21,14 +21,14 @@ class BankWorkflow(models.AbstractModel):
 
     def _groups(self):
         groups = self.env["express.bank.group"].search([("company_id", "=", self.env.company.id)])
-        if self.env.cr.dbname in ("express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28"):
+        if self.env.cr.dbname in ("express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29"):
             replaced = self.env["express.bank.adjustment"].search([
                 ("group_id", "in", groups.ids), ("reversal_id", "!=", False)]).group_id
             groups -= replaced.filtered(lambda g: not g.reversals)
         return groups
 
     def _bank_group(self, action, target, values, execute=False):
-        advanced = self.env.cr.dbname in (P23, "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28")
+        advanced = self.env.cr.dbname in (P23, "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29")
         partial = action == "partial_undo"
         if not advanced and (self.env.cr.dbname != P22 or partial):
             raise UserError("Unsupported bank operation")
@@ -38,7 +38,7 @@ class BankWorkflow(models.AbstractModel):
                 or any(type(n) is not int for n in ids) or len(set(ids)) != len(ids)):
             raise UserError("ตรวจรายการที่เลือก")
         rows = self._cash_items().filtered(lambda i: i.id in ids)
-        if undo and self.env.cr.dbname in ("express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28") and rows & self._adjustments().group_id.items:
+        if undo and self.env.cr.dbname in ("express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29") and rows & self._adjustments().group_id.items:
             raise UserError("ใช้เมนูย้อนรายการพร้อมส่วนต่าง")
         bank = rows.filtered("imported")
         books = rows - bank

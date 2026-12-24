@@ -169,3 +169,10 @@
     .od-scroll { max-height: 320px; overflow: auto; }
     thead th { position: sticky; top: 0; background: #e3edf7; z-index: 1; }
 }
+
+.edesk .od-history {
+    .od-switch { flex-direction: row; align-items: center; gap: 6px; }
+    .od-days { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .od-days td:not(:first-child):not(:last-child) { text-align: right; }
+    .od-available { font-weight: 700; background: #dff3ee; }
+}

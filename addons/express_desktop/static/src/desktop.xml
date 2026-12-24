@@ -90,17 +90,35 @@
       <div class="tools">
        <label>บัญชี<select name="historyBank" t-model="tab.historyBank"><option>BNK1</option><option>BNK2</option></select></label>
        <label>เดือน<input name="historyMonth" type="month" t-model="tab.historyMonth" t-att-max="state.data.odToday.slice(0,7)"/></label>
-       <span>ใช้ OD สูงสุด <b t-esc="money(rep.peak/100)"/></span>
-       <span>เกินวงเงิน <b t-esc="rep.breaches"/> วัน</span>
+       <label t-if="state.data.odReservations" class="od-switch">
+        <input type="checkbox" name="documentView" t-model="tab.documentView"/> ดูตามวันที่เอกสาร ไม่รวมเงินกันไว้
+       </label>
+       <t t-if="!rep.incomplete">
+        <span>ใช้ OD สูงสุด <b t-esc="money(rep.peak/100)"/></span>
+        <span>เกินวงเงิน <b t-esc="rep.breaches"/> วัน</span>
+       </t>
       </div>
-      <p>ยอดลงบัญชีตามวันที่เอกสาร ไม่รวมเงินกันไว้ · ใช้วงเงินและเกณฑ์ล่าสุดของแต่ละวันตามเวลาไทย · วันนี้เป็นยอดระหว่างวัน</p>
+      <p t-if="rep.holds">พร้อมใช้ = ยอดที่ระบบบันทึก + วงเงิน OD − รออนุมัติ − รอกระทบยอด · นับเฉพาะเงินออกที่กันไว้ ณ สิ้นวันตามเวลาไทย วันนี้ใช้ยอดล่าสุดเมื่อโหลดข้อมูล</p>
+      <p t-else="">ยอดตามวันที่เอกสาร ไม่รวมเงินกันไว้ · วงเงินและเกณฑ์สิ้นวันตามเวลาไทย วันนี้เป็นยอดระหว่างวัน</p>
+      <p class="neg" t-if="rep.incomplete">ประวัติเงินกันไว้ไม่สอดคล้องกับยอดปัจจุบัน งดแสดงยอดย้อนหลังจนกว่าจะตรวจสอบครบ</p>
       <div class="od-scroll">
-       <table><thead><tr><th>วันที่</th><th>ยกมา</th><th>สุทธิ</th><th>คงเหลือ</th><th>วงเงิน</th><th>ใช้ OD</th><th>เกณฑ์</th><th>สถานะ</th></tr></thead>
+       <table class="od-days"><thead><tr><th>วันที่</th><th>ยกมา</th><th>สุทธิ</th><th>คงเหลือ</th><th>วงเงิน</th>
+        <t t-if="rep.holds"><th>รออนุมัติ</th><th>รอกระทบยอด</th><th>พร้อมใช้จริง</th></t>
+        <th>ใช้ OD</th><th>เกณฑ์</th><th>สถานะ</th></tr></thead>
         <tbody><tr t-foreach="rep.rows" t-as="r" t-key="r.day" t-att-data-day="r.day">
-         <td t-esc="r.day"/><td t-esc="money(r.opening/100)"/><td t-esc="money(r.net/100)"/>
-         <td t-esc="money(r.balance/100)"/><td t-esc="money(r.limit/100)"/><td t-esc="money(r.used/100)"/>
-         <td><t t-esc="r.threshold"/>%</td>
-         <td t-att-class="r.used gt r.limit?'neg':r.used?'od-warning':''"><t t-esc="r.status"/><t t-esc="r.used?odMessage(r.balance+r.limit,r.limit,r.threshold):'ยังไม่ใช้ OD'"/></td>
+         <td t-esc="r.day"/>
+         <td t-if="r.unknown" colspan="10">ข้อมูลย้อนหลังไม่ครบ</td>
+         <t t-else="">
+          <td t-esc="money(r.opening/100)"/><td t-esc="money(r.net/100)"/>
+          <td t-esc="money(r.balance/100)"/><td t-esc="money(r.limit/100)"/>
+          <t t-if="rep.holds">
+           <td class="held-pending" t-esc="money(r.pending/100)"/>
+           <td class="held-clearing" t-esc="money(r.clearing/100)"/>
+           <td class="od-available" t-att-class="r.available lt 0?'neg':''" t-esc="money(r.available/100)"/>
+          </t>
+          <td t-esc="money(r.used/100)"/><td><t t-esc="r.threshold"/>%</td>
+          <td t-att-class="r.used gt r.limit?'neg':r.used?'od-warning':''"><t t-esc="r.status"/><t t-esc="r.used?odMessage(r.available,r.limit,r.threshold):'ยังไม่ใช้ OD'"/></td>
+         </t>
         </tr></tbody>
        </table>
       </div>

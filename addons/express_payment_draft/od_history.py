@@ -5,10 +5,12 @@ from datetime import timedelta
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from .overdraft import limit_cents
+from .overdraft import limit_cents, OUTGOING
+from .treasury import cents
 
 
-LAB = "express_bridge_lab_p28"
+RESERVATIONS = "express_bridge_lab_p29"
+LAB = ("express_bridge_lab_p28", RESERVATIONS)
 
 
 def percent(value):
@@ -28,7 +30,7 @@ class ODHistory(models.AbstractModel):
         ], order="create_date, id")
 
     def _describe(self, action, target, values):
-        if action != "od_alert" or self.env.cr.dbname != LAB:
+        if action != "od_alert" or self.env.cr.dbname not in LAB:
             return super()._describe(action, target, values)
         code = self._od_journal(values.get("bank")).code
         new = percent(values.get("percent"))
@@ -42,15 +44,70 @@ class ODHistory(models.AbstractModel):
         return f"{code} · เตือนเมื่อใช้ OD {old}% → {new}%"
 
     def _execute_request(self, req):
-        if req.action == "od_alert" and self.env.cr.dbname == LAB:
+        if req.action == "od_alert" and self.env.cr.dbname in LAB:
             # The approved event is the policy record and its effective time.
             return req.summary
         return super()._execute_request(req)
 
+    def _od_day(self, record):
+        return (record.create_date + timedelta(hours=7)).date()
+
+    def _od_reservations(self, bank, days, lines, events, adjustments, today):
+        """Replay outgoing requests and posted clearing legs, not current match flags."""
+        code = bank["code"]
+        journal = self._od_journal(code)
+        clearing = self._adjustment_account("101404")
+        deltas = defaultdict(lambda: [0, 0, 0])
+        pending = {}
+        for event in events:
+            req = event.request_id
+            if req.payload["bank"] != code:
+                continue
+            day = self._od_day(event)
+            n = cents(req.payload["amount"])
+            if event.event == "pending" and req.id not in pending:
+                pending[req.id] = n
+                deltas[day][1] += n
+            elif event.event in ("approved", "rejected", "blocked"):
+                # A request refused at submission has no pending event.
+                deltas[day][1] -= pending.pop(req.id, 0)
+                if event.event == "approved":
+                    deltas[day][2] += n
+
+        # Statement debits against outstanding payments consume the hold.
+        # Credits on a reversal open it again. Include both sides of replaced
+        # fee documents, even when the group is no longer active.
+        related = adjustments.filtered(lambda a: journal in a.group_id.items.journal_id)
+        moves = related.clearing_id.move_id | related.reversal_id
+        legs = self.env["account.move.line"].search([
+            ("company_id", "=", self.env.company.id), ("parent_state", "=", "posted"),
+            ("account_id", "=", clearing.id), "|", ("move_id", "in", moves.ids),
+            "&", ("journal_id", "=", journal.id), ("move_id.statement_line_id", "!=", False)])
+        for leg in legs:
+            deltas[self._od_day(leg)][2] -= round(leg.balance * 100)
+        for line in lines:
+            deltas[self._od_day(line)][0] += round(line.balance * 100)
+
+        balance = held = waiting = 0
+        deltas.setdefault(today, [0, 0, 0])
+        for day in sorted(deltas):
+            net, submitted, matched = deltas[day]
+            balance += net
+            held += submitted
+            waiting += matched
+            days[day].update(recorded=net, pending=held, clearing=waiting)
+        # External entries or incomplete old audit trails must not silently
+        # turn into a plausible historical available amount.
+        bank["historyVerified"] = (
+            (balance, held, waiting) == (bank["balance"], bank["pending"], bank["clearing"])
+            and all(d.get("pending", 0) >= 0 and d.get("clearing", 0) >= 0 for d in days.values()))
+        days[today].update(pending=bank["pending"], clearing=bank["clearing"],
+                           liveBalance=bank["balance"])
+
     @api.model
     def desktop_data(self):
         data = super().desktop_data()
-        if self.env.cr.dbname != LAB:
+        if self.env.cr.dbname not in LAB:
             return data
         svc = self._service()
         events = svc._od_events()
@@ -58,6 +115,13 @@ class ODHistory(models.AbstractModel):
             ("company_id", "=", svc.env.company.id), ("action", "=", "od_alert"),
             ("state", "=", "pending")])
         data["odToday"] = (fields.Datetime.now() + timedelta(hours=7)).date().isoformat()
+        data["odReservations"] = self.env.cr.dbname == RESERVATIONS
+        if data["odReservations"]:
+            outgoing = svc.env["express.review.event"].search([
+                ("request_id.company_id", "=", svc.env.company.id),
+                ("request_id.action", "in", OUTGOING)], order="create_date, id")
+            adjustments = svc.env["express.bank.adjustment"].search([
+                ("group_id.company_id", "=", svc.env.company.id)])
         for bank in data["overdraft"]:
             code = bank["code"]
             days = defaultdict(dict)
@@ -80,6 +144,9 @@ class ODHistory(models.AbstractModel):
             for line in lines:
                 item = days[line.date]
                 item["net"] = item.get("net", 0) + round(line.balance * 100)
+            if data["odReservations"]:
+                svc._od_reservations(bank, days, lines, outgoing, adjustments,
+                                     fields.Date.to_date(data["odToday"]))
             bank["history"] = [dict(day=k.isoformat(), **days[k]) for k in sorted(days)]
         thresholds = {b["code"]: b["threshold"] for b in data["overdraft"]}
         for row in data["queue"]:

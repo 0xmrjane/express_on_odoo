@@ -23,7 +23,7 @@ class Statements(models.AbstractModel):
     _inherit = "express.bridge"
 
     def _statement_access(self):
-        return self.env.cr.dbname in ("express_bridge_lab_p17", "express_bridge_lab_p18", "express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28") and self._tax_lab()
+        return self.env.cr.dbname in ("express_bridge_lab_p17", "express_bridge_lab_p18", "express_bridge_lab_p19", "express_bridge_lab_p20", "express_bridge_lab_p21", "express_bridge_lab_p22", "express_bridge_lab_p23", "express_bridge_lab_p24", "express_bridge_lab_p25", "express_bridge_lab_p26", "express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29") and self._tax_lab()
 
     @api.model
     def desktop_data(self):

@@ -238,6 +238,9 @@ Open **ลงบัญชี** to calculate withholding from a base and rate. In
 
 [การตั้งเกณฑ์และวิธีอ่านรายงาน](docs/od-history.md)
 
+รายงาน OD รายวันแยกยอดรออนุมัติและรอกระทบยอด พร้อมแสดงยอดพร้อมใช้จริง ณ สิ้นวัน
+[วิธีอ่านยอดพร้อมใช้และผลทดสอบ](docs/od-reservations.md)
+
 ## Testing / ผลทดสอบ
 
 The table summarizes the original lab run. The screenshots above use a separate fictional dataset.

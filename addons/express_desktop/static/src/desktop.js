@@ -442,12 +442,19 @@ class Desktop extends Component {
         const t = this.tab;
         const bank = this.state.data.overdraft.find(b => b.code === t.historyBank);
         const end = this.state.data.odToday;
+        const holds = this.state.data.odReservations && !t.documentView;
+        const incomplete = holds && !bank.historyVerified;
+        let pending = 0, clearing = 0;
         const rows = [];
         let balance = 0, limit = 0, threshold = 80, index = 0, peak = 0, breaches = 0;
         if (t.historyMonth && t.historyMonth <= end.slice(0,7)) {
             const start = t.historyMonth + "-01";
             const advance = entry => {
-                balance += entry.net || 0;
+                if (holds) {
+                    balance = entry.liveBalance ?? (balance + (entry.recorded || 0));
+                    pending = entry.pending ?? pending;
+                    clearing = entry.clearing ?? clearing;
+                } else balance += entry.net || 0;
                 limit = entry.limit ?? limit;
                 threshold = entry.threshold ?? threshold;
             };
@@ -458,14 +465,16 @@ class Desktop extends Component {
                 if (day > end || !day.startsWith(t.historyMonth)) break;
                 const opening = balance;
                 if (bank.history[index]?.day === day) advance(bank.history[index++]);
-                const used = Math.max(0,-balance);
+                const available = balance + limit - pending - clearing;
+                const used = Math.max(0, limit - available);
+                const unknown = incomplete && day !== end;
                 peak = Math.max(peak,used);
                 if (used > limit) breaches++;
-                rows.push({day,opening,net:balance-opening,balance,limit,threshold,used,
+                rows.push({day,opening,net:balance-opening,balance,limit,threshold,used,pending,clearing,available,unknown,
                     status:day === end ? "วันนี้ · " : ""});
             }
         }
-        return {rows:rows.reverse(),peak,breaches};
+        return {rows:rows.reverse(),peak,breaches,holds,incomplete};
     }
     requestThreshold() {
         const t = this.tab;
@@ -721,7 +730,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",historyBank:"BNK1",historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",historyBank:"BNK1",documentView:false,historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

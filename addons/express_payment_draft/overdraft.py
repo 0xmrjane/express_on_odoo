@@ -7,7 +7,7 @@ from odoo.exceptions import UserError
 from .treasury import BANKS, cents
 
 
-LAB = ("express_bridge_lab_p27", "express_bridge_lab_p28")
+LAB = ("express_bridge_lab_p27", "express_bridge_lab_p28", "express_bridge_lab_p29")
 OUTGOING = ("pay", "transfer")
 CONTROLLED = OUTGOING + ("od_limit",)
 
