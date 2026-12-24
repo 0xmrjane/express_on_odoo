@@ -10,7 +10,33 @@ from .treasury import cents
 
 
 RESERVATIONS = "express_bridge_lab_p29"
-LAB = ("express_bridge_lab_p28", RESERVATIONS)
+POSTING = "express_bridge_lab_p30"
+LAB = ("express_bridge_lab_p28", RESERVATIONS, POSTING)
+
+
+class AccountMove(models.Model):
+    _inherit = "account.move"
+
+    express_posted_at = fields.Datetime(readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            vals["express_posted_at"] = fields.Datetime.now() if vals.get("state") == "posted" else False
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "express_posted_at" in vals:
+            raise UserError("เวลาโพสต์กำหนดโดยระบบ")
+        if vals.get("state") == "posted":
+            entering = self.filtered(lambda move: move.state != "posted")
+            if entering:
+                super(AccountMove, entering).write(dict(vals, express_posted_at=fields.Datetime.now()))
+                self = self - entering
+                if not self:
+                    return True
+        return super().write(vals)
+
 
 
 def percent(value):
@@ -58,6 +84,23 @@ class ODHistory(models.AbstractModel):
         journal = self._od_journal(code)
         clearing = self._adjustment_account("101404")
         deltas = defaultdict(lambda: [0, 0, 0])
+        details = []
+        exact = self.env.cr.dbname == POSTING
+
+        def posting_day(line):
+            if not exact:
+                return self._od_day(line)
+            stamp = line.move_id.express_posted_at
+            day = ((stamp or line.create_date) + timedelta(hours=7)).date()
+            if not stamp:
+                days[day]["estimated"] = True
+            return day
+
+        def detail(stamp, label, approval, clearing):
+            if exact and (approval or clearing):
+                details.append(dict(time=(stamp + timedelta(hours=7)).isoformat(" ", "seconds"),
+                                    label=label, pending=approval, clearing=clearing))
+
         pending = {}
         for event in events:
             req = event.request_id
@@ -65,12 +108,16 @@ class ODHistory(models.AbstractModel):
                 continue
             day = self._od_day(event)
             n = cents(req.payload["amount"])
+            label = f"#{req.id} {req.summary}"
             if event.event == "pending" and req.id not in pending:
+                detail(event.create_date, label, n, 0)
                 pending[req.id] = n
                 deltas[day][1] += n
             elif event.event in ("approved", "rejected", "blocked"):
                 # A request refused at submission has no pending event.
-                deltas[day][1] -= pending.pop(req.id, 0)
+                released = pending.pop(req.id, 0)
+                detail(event.create_date, label, -released, n if event.event == "approved" else 0)
+                deltas[day][1] -= released
                 if event.event == "approved":
                     deltas[day][2] += n
 
@@ -84,9 +131,14 @@ class ODHistory(models.AbstractModel):
             ("account_id", "=", clearing.id), "|", ("move_id", "in", moves.ids),
             "&", ("journal_id", "=", journal.id), ("move_id.statement_line_id", "!=", False)])
         for leg in legs:
-            deltas[self._od_day(leg)][2] -= round(leg.balance * 100)
+            amount = -round(leg.balance * 100)
+            deltas[posting_day(leg)][2] += amount
+            stamp = leg.move_id.express_posted_at
+            detail(stamp or leg.create_date, leg.move_id.name + ("" if stamp else " (เวลาโดยประมาณ)"),
+                   0, amount)
+        bank["holdDetails"] = sorted(details, key=lambda row: row["time"])
         for line in lines:
-            deltas[self._od_day(line)][0] += round(line.balance * 100)
+            deltas[posting_day(line)][0] += round(line.balance * 100)
 
         balance = held = waiting = 0
         deltas.setdefault(today, [0, 0, 0])
@@ -115,7 +167,8 @@ class ODHistory(models.AbstractModel):
             ("company_id", "=", svc.env.company.id), ("action", "=", "od_alert"),
             ("state", "=", "pending")])
         data["odToday"] = (fields.Datetime.now() + timedelta(hours=7)).date().isoformat()
-        data["odReservations"] = self.env.cr.dbname == RESERVATIONS
+        data["odReservations"] = self.env.cr.dbname in (RESERVATIONS, POSTING)
+        data["odPosting"] = self.env.cr.dbname == POSTING
         if data["odReservations"]:
             outgoing = svc.env["express.review.event"].search([
                 ("request_id.company_id", "=", svc.env.company.id),

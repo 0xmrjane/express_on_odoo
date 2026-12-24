@@ -52,6 +52,7 @@ def run():
         today = date.today().isoformat()
         ref = os.getenv("BANK_TEST_REF", "HOLD29")
 
+        posting = os.getenv("POSTING_TEST")
         def report(pending, clearing, available):
             box = cash()
             box.locator("summary").click()
@@ -61,6 +62,12 @@ def run():
             expect(row.locator(".held-clearing")).to_have_text(clearing)
             expect(row.locator(".od-available")).to_have_text(available)
             expect(box.locator("[data-bank=BNK2] td").nth(5)).to_have_text(available)
+            if posting:
+                row.locator("button").click()
+                detail = box.locator(".od-detail")
+                expect(detail).to_contain_text("คงเหลือรออนุมัติ " + pending + " · รอกระทบยอด " + clearing)
+                expect(detail).to_contain_text(ref)
+                detail.locator("button").click()
             print("Report",pending,clearing,available)
             return box
 
@@ -81,20 +88,20 @@ def run():
         if step < 1:
             submit("transfer","600")
         if step < 2:
-            report("600.00","0.00","8,203.35")
+            report("600.00","0.00","7,603.35" if posting else "8,203.35")
             menu(maker,"รออนุมัติ")
             decide()
         if step < 3:
-            report("0.00","600.00","8,203.35")
+            report("0.00","600.00","7,603.35" if posting else "8,203.35")
             submit("pay","200")
         if step < 4:
-            box = report("200.00","600.00","8,003.35")
+            box = report("200.00","600.00","7,403.35" if posting else "8,003.35")
             box.locator("[name=documentView]").check()
             expect(box.locator(".od-available")).to_have_count(0)
             menu(maker,"รออนุมัติ")
             decide("ปฏิเสธ")
         if step < 5:
-            report("0.00","600.00","8,203.35")
+            report("0.00","600.00","7,603.35" if posting else "8,203.35")
         for i, (code, amount) in enumerate([("BNK2",-600),("BNK1",600)]):
             if step > 5+i:
                 continue
@@ -105,10 +112,10 @@ def run():
             area.locator("input[type=file]").set_input_files(dict(name="holds.csv",mimeType="text/csv",buffer=csv))
             area.get_by_text("ส่งตรวจ Statement").click()
             decide()
-        box = report("0.00","0.00","8,203.35")
+        box = report("0.00","0.00","7,603.35" if posting else "8,203.35")
         expect(box.locator('[data-day="2026-12-23"] .od-available')).to_have_text("8,803.35")
         box.locator("[name=historyBank]").select_option("BNK1")
-        expect(box.locator(f'[data-day="{today}"] .od-available')).to_have_text("600.00")
+        expect(box.locator(f'[data-day="{today}"] .od-available')).to_have_text("1,200.00" if posting else "600.00")
         expect(box.locator('[data-day="2026-12-22"] .od-available')).to_have_text("0.00")
         box.locator("[name=documentView]").check()
         expect(box.locator('[data-day="2026-12-22"]')).to_contain_text("-1,380.35")

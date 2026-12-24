@@ -470,11 +470,25 @@ class Desktop extends Component {
                 const unknown = incomplete && day !== end;
                 peak = Math.max(peak,used);
                 if (used > limit) breaches++;
-                rows.push({day,opening,net:balance-opening,balance,limit,threshold,used,pending,clearing,available,unknown,
+                rows.push({estimated:holds && bank.history[index-1]?.day === day && bank.history[index-1].estimated,day,opening,net:balance-opening,balance,limit,threshold,used,pending,clearing,available,unknown,
                     status:day === end ? "วันนี้ · " : ""});
             }
         }
-        return {rows:rows.reverse(),peak,breaches,holds,incomplete};
+        const detail = holds && rows.find(r => !r.unknown && r.day === t.detailDay);
+        let changes = [], p = 0, c = 0;
+        if (detail) {
+            for (const change of bank.holdDetails || []) {
+                const day = change.time.slice(0,10);
+                if (day > detail.day) break;
+                p += change.pending;
+                c += change.clearing;
+                changes.push(change);
+                // Retain the open cycle and all movements on the selected day.
+                if (day < detail.day && !p && !c) changes = [];
+            }
+        }
+        return {rows:rows.reverse(),peak,breaches,holds,incomplete,detail,changes,
+            consistent:detail && p === detail.pending && c === detail.clearing};
     }
     requestThreshold() {
         const t = this.tab;
@@ -730,7 +744,7 @@ class Desktop extends Component {
         const key = row ? kind + ":" + row.id : kind;
         if (!this.state.tabs.some(t => t.key === key)) {
             this.state.tabs.push({kind, key, id:row?.id, title:row?.code || this.menu[kind][0],
-                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",historyBank:"BNK1",documentView:false,historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
+                bank:"BNK1",odBank:"BNK1",odLimit:"",alertPercent:"",detailDay:"",historyBank:"BNK1",documentView:false,historyMonth:this.state.data.odToday?.slice(0,7),charges:{fee:"",earned:"",paid:""},slice:null,partial:null,selected:[],source:"Auto",profile:this.bankProfile("Auto"),inspect:null,preview:[],op:"fund",ref:"",amount:"",day:this.state.data.today,bill:"",
                 sheet:null, details:{}, choice:"", error:"", start:this.monthly(kind)?this.state.data.taxMonth:"", end:"", account:"", q:"", direction:"", period:"", party:"", plan:{}, loc:"", negative:false});
         }
         this.state.active = key;

@@ -100,13 +100,34 @@
       </div>
       <p t-if="rep.holds">พร้อมใช้ = ยอดที่ระบบบันทึก + วงเงิน OD − รออนุมัติ − รอกระทบยอด · นับเฉพาะเงินออกที่กันไว้ ณ สิ้นวันตามเวลาไทย วันนี้ใช้ยอดล่าสุดเมื่อโหลดข้อมูล</p>
       <p t-else="">ยอดตามวันที่เอกสาร ไม่รวมเงินกันไว้ · วงเงินและเกณฑ์สิ้นวันตามเวลาไทย วันนี้เป็นยอดระหว่างวัน</p>
+      <t t-if="rep.holds and state.data.odPosting">
+       <p>ใช้เวลาลงบัญชีจริง (ไทย) · เลือกวันที่เพื่อดูเงินกันไว้ · * รายการเก่าที่ไม่มีเวลาโพสต์ใช้เวลาสร้างแทน อาจกระทบยอดยกมา</p>
+       <section class="od-detail" t-if="rep.detail">
+        <button type="button" t-on-click="() => this.tab.detailDay = ''">ปิดรายละเอียด</button>
+        <strong> เงินกันไว้ <t t-esc="tab.historyBank"/> · <t t-esc="rep.detail.day"/></strong>
+        <p t-if="!rep.consistent" class="neg">รายละเอียดไม่ตรงยอดปัจจุบัน โปรดตรวจสอบประวัติ</p>
+        <t t-else="">
+         <p>รายการตั้งแต่ยอดกันไว้เป็นศูนย์ครั้งล่าสุดก่อนวันที่เลือก · ค่าลบคือยอดที่ปล่อยคืน</p>
+         <div class="od-scroll" t-if="rep.changes.length">
+          <table><thead><tr><th>เวลาไทย</th><th>คำขอ / ใบสำคัญ</th><th>รออนุมัติ</th><th>รอกระทบยอด</th></tr></thead>
+           <tbody><tr t-foreach="rep.changes" t-as="item" t-key="item_index">
+            <td t-esc="item.time"/><td t-esc="item.label"/><td t-esc="money(item.pending/100)"/><td t-esc="money(item.clearing/100)"/>
+           </tr></tbody>
+          </table>
+         </div>
+         <p t-else="">ไม่มีรายการกันเงิน</p>
+         <b>คงเหลือรออนุมัติ <t t-esc="money(rep.detail.pending/100)"/> · รอกระทบยอด <t t-esc="money(rep.detail.clearing/100)"/></b>
+        </t>
+       </section>
+      </t>
       <p class="neg" t-if="rep.incomplete">ประวัติเงินกันไว้ไม่สอดคล้องกับยอดปัจจุบัน งดแสดงยอดย้อนหลังจนกว่าจะตรวจสอบครบ</p>
       <div class="od-scroll">
        <table class="od-days"><thead><tr><th>วันที่</th><th>ยกมา</th><th>สุทธิ</th><th>คงเหลือ</th><th>วงเงิน</th>
         <t t-if="rep.holds"><th>รออนุมัติ</th><th>รอกระทบยอด</th><th>พร้อมใช้จริง</th></t>
         <th>ใช้ OD</th><th>เกณฑ์</th><th>สถานะ</th></tr></thead>
         <tbody><tr t-foreach="rep.rows" t-as="r" t-key="r.day" t-att-data-day="r.day">
-         <td t-esc="r.day"/>
+         <td t-if="state.data.odPosting and rep.holds and !r.unknown"><button type="button" t-on-click="() => this.tab.detailDay = r.day"><t t-esc="r.day"/><t t-if="r.estimated"> *</t></button></td>
+         <td t-else="" t-esc="r.day"/>
          <td t-if="r.unknown" colspan="10">ข้อมูลย้อนหลังไม่ครบ</td>
          <t t-else="">
           <td t-esc="money(r.opening/100)"/><td t-esc="money(r.net/100)"/>

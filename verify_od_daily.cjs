@@ -20,6 +20,18 @@ assert.equal(daily.rows.at(-1).pending,60000);
 assert.equal(daily.rows.at(-1).opening,50000);
 assert.equal(daily.peak,50000);
 assert.equal(daily.breaches,1);
+bank.holdDetails = [
+    {time:"2026-11-30 23:59:59",pending:60000,clearing:0},
+    {time:"2026-12-02 00:00:00",pending:-40000,clearing:60000},
+];
+report.tab.detailDay = "2026-12-01";
+assert(report.odDaily.consistent);
+assert.equal(report.odDaily.changes.length,1);
+report.tab.detailDay = "2026-12-02";
+assert(report.odDaily.consistent);
+assert.equal(report.odDaily.changes.length,2);
+report.tab.detailDay = "2026-12-03";
+assert(!report.odDaily.consistent);
 bank.historyVerified = false;
 assert(report.odDaily.rows[1].unknown && !report.odDaily.rows[0].unknown);
 report.tab.documentView = true;
