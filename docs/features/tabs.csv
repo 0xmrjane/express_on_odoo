@@ -1,0 +1,175 @@
+﻿หน้าจอ,แท็บและคีย์ลัด,ปลายทาง,สถานะ
+APADV.SCN,รายการสินค้า <F8>,APOTHIT,รอเทียบ
+APADV.SCN,รายการตัดเงินมัดจำ <Ctrl+F8>,APADVRC,รอเทียบ
+APADV.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVATX,รอเทียบ
+APADV.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAXX,รอเทียบ
+Apbil.scn,รายการที่รับวางบิล <F8> :- แล้วกด <F6> เพื่อดูรายการสินค้าของแต่ละบิลได้,APBILIT,รอเทียบ
+Apcn.scn,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+Apcn.scn,รายการจ่ายชำระ <F7>,APCNRC,รอเทียบ
+Apcn.scn,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+Apcn.scn,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APCN0.SCN,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+APCN0.SCN,รายการจ่ายชำระ <F7>,APCNRC,รอเทียบ
+APCN0.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+APCN0.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APCSH.SCN,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+APCSH.SCN,รายละเอียดอื่น <Ctrl+F8>,APRCVJB,รอเทียบ
+APCSH.SCN,รายการจ่ายชำระ <F7>,APCSHRC,รอเทียบ
+APCSH.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+APCSH.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APCSH0.SCN,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+APCSH0.SCN,รายละเอียดอื่น <Ctrl+F8>,APRCVJB,รอเทียบ
+APCSH0.SCN,รายการจ่ายชำระ <F7>,APCSHRC,รอเทียบ
+APCSH0.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+APCSH0.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APMAS.SCN,รายละเอียด,TAB_APMAS1,รอเทียบ
+APMAS.SCN,ตารางสะสมยอดเงิน งวด 1-12,TAB_APMAS2,รอเทียบ
+APMAS.SCN,ตารางสะสมยอดเงิน งวด 13-24,TAB_APMAS3,รอเทียบ
+APMAS.SCN,รายการเช็คจ่ายที่ยังไม่ผ่านบัญชี,TAB_APMAS4,รอเทียบ
+APMAS.SCN,รายการบิลที่ค้างชำระ,TAB_APMAS5,รอเทียบ
+Apoth.scn,รายการสินค้า <F8>,APOTHIT,รอเทียบ
+Apoth.scn,รายการภาษีซื้อ <Ctrl+F7>,APRCVVATX,รอเทียบ
+Apoth.scn,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAXX,รอเทียบ
+Aprcp.scn,รายการบิลที่จ่ายชำระ <F8>,APRCPIT,รอเทียบ
+Aprcp.scn,รายละเอียดเช็คเพิ่มเติม <Ctrl+F8>,APRCPRC,รอเทียบ
+Aprcp.scn,รายการภาษีซื้อ <Ctrl+F7>,APRCVVATX,รอเทียบ
+Aprcp.scn,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAXX,รอเทียบ
+APRCV.SCN,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+APRCV.SCN,รายละเอียดอื่น <Ctrl+F8>,APRCVJB,รอเทียบ
+APRCV.SCN,รายการจ่ายชำระ <F7>,APRCVRC,รอเทียบ
+APRCV.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+APRCV.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APRCV0.SCN,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+APRCV0.SCN,รายละเอียดอื่น <Ctrl+F8>,APRCVJB,รอเทียบ
+APRCV0.SCN,รายการจ่ายชำระ <F7>,APRCVRC,รอเทียบ
+APRCV0.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+APRCV0.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+Apret.scn,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+Apret.scn,รายละเอียดอื่น <Ctrl+F8>,APRCVJB,รอเทียบ
+Apret.scn,รายการจ่ายชำระ <F7> รายการตัดกับบิลซื้อ <Shift+F7>,APRETRC,รอเทียบ
+Apret.scn,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+Apret.scn,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APRET0.SCN,รายการสินค้า <F8>,APRCVIT,รอเทียบ
+APRET0.SCN,รายละเอียดอื่น <Ctrl+F8>,APRCVJB,รอเทียบ
+APRET0.SCN,รายการจ่ายชำระ <F7> รายการตัดกับบิลซื้อ <Shift+F7>,APRETRC,รอเทียบ
+APRET0.SCN,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+APRET0.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+APTRN.SCN,รายการจ่ายชำระ <F7>,APRCVRC,รอเทียบ
+ARADV.SCN,รายการสินค้า <F8>,AROTHIT,รอเทียบ
+ARADV.SCN,รายการตัดเงินมัดจำ <Ctrl+F8>,ARADVRC,รอเทียบ
+ARADV.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVATX,รอเทียบ
+Arbil.scn,รายการที่วางบิล <F8> :- จากนั้นกด <F6> เพื่อดูรายการสินค้าของแต่ละบิลได้,ARBILIT,รอเทียบ
+ARCSH.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARCSH.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARCSH.SCN,รายการรับชำระ <F7>,ARCSHRC,รอเทียบ
+ARCSH.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARCSH0.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARCSH0.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARCSH0.SCN,รายการรับชำระ <F7>,ARCSHRC,รอเทียบ
+ARCSH0.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARDN.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARDN.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARDN.SCN,รายการรับชำระ <F7>,ARDNRC,รอเทียบ
+ARDN.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARDN0.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARDN0.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARDN0.SCN,รายการรับชำระ <F7>,ARDNRC,รอเทียบ
+ARDN0.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARIVC.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARIVC.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARIVC.SCN,รายการรับชำระ <F7>,ARIVCRC,รอเทียบ
+ARIVC.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARIVC0.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARIVC0.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARIVC0.SCN,รายการรับชำระ <F7>,ARIVCRC,รอเทียบ
+ARIVC0.SCN,รายการภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARMAS.SCN,รายละเอียด,TAB_ARMAS1,รอเทียบ
+ARMAS.SCN,ตารางสะสมยอดเงิน งวด 1-12,TAB_ARMAS2,รอเทียบ
+ARMAS.SCN,ตารางสะสมยอดเงิน งวด 13-24,TAB_ARMAS3,รอเทียบ
+ARMAS.SCN,เช็คที่ยังไม่ผ่านบัญชี,TAB_ARMAS4,รอเทียบ
+ARMAS.SCN,ประวัติเช็คคืน,TAB_ARMAS5,รอเทียบ
+ARMAS.SCN,บิลที่ค้างชำระ,TAB_ARMAS6,รอเทียบ
+ARMAS.SCN,สถานที่ส่งสินค้า,TAB_ARMAS7,รอเทียบ
+Aroth.scn,รายการสินค้า <F8>,AROTHIT,รอเทียบ
+Aroth.scn,รายการภาษีขาย <Ctrl+F7>,ARIVCVATX,รอเทียบ
+Arrcp.scn,รายการบิลที่รับชำระ <F8>,ARRCPIT,รอเทียบ
+Arrcp.scn,รายละเอียดเช็คเพิ่มเติม <Ctrl+F8>,ARRCPRC,รอเทียบ
+Arrcp.scn,รายการภาษีขาย-กรณีเกณฑ์เงินสด <Ctrl+F7>,ARIVCVATX,รอเทียบ
+ARRET.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARRET.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARRET.SCN,รับชำระด้วยใบเสร็จ <F7> ตัดกับบิลขาย <Shift+F7>,ARRETRC,รอเทียบ
+ARRET.SCN,ภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARRET.SCN,ภาษีหัก ณ ที่จ่าย <Ctrl+F10>,ARRETTAX,รอเทียบ
+ARRET0.SCN,รายการสินค้า <F8>,ARIVCIT,รอเทียบ
+ARRET0.SCN,รายละเอียดอื่น <Ctrl+F8>,ARIVCJB,รอเทียบ
+ARRET0.SCN,รับชำระด้วยใบเสร็จ <F7> ตัดกับบิลขาย <Shift+F7>,ARRETRC,รอเทียบ
+ARRET0.SCN,ภาษีขาย <Ctrl+F7>,ARIVCVAT,รอเทียบ
+ARRET0.SCN,ภาษีหัก ณ ที่จ่าย <Ctrl+F10>,ARRETTAX,รอเทียบ
+Artrn.scn,รายการรับชำระ <F7>,ARIVCRC,รอเทียบ
+Bkdep.scn,รายการที่นำฝาก <F8>,BKDEPIT,รอเทียบ
+Bkdep.scn,รายการภาษีซื้อ <Ctrl+F7>,APRCVVAT,รอเทียบ
+Bkdep.scn,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,APRCVTAX,รอเทียบ
+CUS.SCN,Address,ARMAS_1,รอเทียบ
+CUS.SCN,Statistic,ARMAS_2,รอเทียบ
+Famas.scn,รายละเอียด,FAMAS_PG1,รอเทียบ
+Famas.scn,ค่าเสื่อมรายเดือน,FAMAS_PG2,รอเทียบ
+GLBATCH.SCN,รายการที่เดบิท/เครดิต <Alt+E>,GLENTRY1,รอเทียบ
+GLBATCH.SCN,เช็คจ่าย <F7>,GLPCHQ,รอเทียบ
+GLBATCH.SCN,เช็ครับ <Ctrl+F7>,GLRCHQ,รอเทียบ
+GLBATCH.SCN,ภาษีซื้อ <F8>,GLPVAT,รอเทียบ
+GLBATCH.SCN,ภาษีขาย <Ctrl+F8>,GLSVAT,รอเทียบ
+GLBATCH.SCN,ภาษีหัก ณ ที่จ่าย <Ctrl+F10>,GLTAX,รอเทียบ
+GLENTRY.SCN,รายการที่เดบิท/เครดิต <Alt+E>,GLENTRY1,รอเทียบ
+GLENTRY.SCN,เช็คจ่าย <F7>,GLPCHQ,รอเทียบ
+GLENTRY.SCN,เช็ครับ <Ctrl+F7>,GLRCHQ,รอเทียบ
+GLENTRY.SCN,ภาษีซื้อ <F8>,GLPVAT,รอเทียบ
+GLENTRY.SCN,ภาษีขาย <Ctrl+F8>,GLSVAT,รอเทียบ
+GLENTRY.SCN,ภาษีหัก ณ ที่จ่าย <Ctrl+F10>,GLTAX,รอเทียบ
+GLINV.SCN,รอบปีปัจจุบัน,TAB_GLINV1,รอเทียบ
+GLINV.SCN,รอบปีที่แล้ว,TAB_GLINV2,รอเทียบ
+GLPTT.SCN,รายการที่จ่าย <F8>,GLPTTIT,รอเทียบ
+GLPTT.SCN,รายการภาษีซื้อ <Ctrl+F7>,GLPTTVAT,รอเทียบ
+GLPTT.SCN,รายการภาษีหัก ณ ที่จ่าย <Ctrl+F10>,GLPTTTAX,รอเทียบ
+GLREP.SCN,คอลัมน์ 1-4,REP_COL1_4,รอเทียบ
+GLREP.SCN,คอลัมน์ 5-12,REP_COL5_12,รอเทียบ
+GLREP.SCN,คอลัมน์ 13-18,REP_COL13_18,รอเทียบ
+GLREP.SCN,Item Report <F8>,REP_ITEM,รอเทียบ
+Oeqt.scn,รายการสินค้า <F8>,OESOIT,รอเทียบ
+Oeqt.scn,รายการแสดงยอดสินค้าค้างส่ง <Ctrl+F8>,OESOREM,รอเทียบ
+Oeqt.scn,รายการสินค้าที่ส่งแล้ว <F7>,OESOST,รอเทียบ
+OEQT0.SCN,รายการสินค้า <F8>,OESOIT,รอเทียบ
+OEQT0.SCN,รายการแสดงยอดสินค้าค้างส่ง <Ctrl+F8>,OESOREM,รอเทียบ
+OEQT0.SCN,รายการสินค้าที่ส่งแล้ว <F7>,OESOST,รอเทียบ
+OESLM.SCN,รายละเอียดทั่วไป,OESLM_P1,รอเทียบ
+OESLM.SCN,กำหนดเป้าการขาย,OESLM_P2,รอเทียบ
+OESO.SCN,รายการสินค้า <F8>,OESOIT,รอเทียบ
+OESO.SCN,รายการแสดงยอดสินค้าค้างส่ง <Ctrl+F8>,OESOREM,รอเทียบ
+OESO.SCN,รายการสินค้าที่ส่งแล้ว <F7>,OESOST,รอเทียบ
+OESO0.SCN,รายการสินค้า <F8>,OESOIT,รอเทียบ
+OESO0.SCN,รายการแสดงยอดสินค้าค้างส่ง <Ctrl+F8>,OESOREM,รอเทียบ
+OESO0.SCN,รายการสินค้าที่ส่งแล้ว <F7>,OESOST,รอเทียบ
+Popr.scn,รายการสินค้า <F8>,POPRIT,รอเทียบ
+Popr.scn,รายการแสดงยอดสินค้าค้างรับ <Ctrl+F8>,POPRREM,รอเทียบ
+Popr.scn,รายการสินค้าที่รับแล้ว <F7>,POPRST,รอเทียบ
+POPR0.SCN,รายการสินค้า <F8>,POPRIT,รอเทียบ
+POPR0.SCN,รายการแสดงยอดสินค้าค้างรับ <Ctrl+F8>,POPRREM,รอเทียบ
+POPR0.SCN,รายการสินค้าที่รับแล้ว <F7>,POPRST,รอเทียบ
+SCGROUP.SCN,ข้อมูล และเมนูที่อนุญาตให้กลุ่มนี้ใช้ <F8>,SCGROUP1,รอเทียบ
+SCGROUP.SCN,ผู้ใช้ที่อยู่ในกลุ่มนี้ <F7>,SCGROUP2,รอเทียบ
+SCMODUL.SCN,ผู้ใช้หรือกลุ่มของผู้ใช้ ที่อนุญาตให้เล่นเมนูนี้ได้ <F8>,SCMODUL1,รอเทียบ
+SCUSER.SCN,ข้อมูล และเมนูที่อนุญาตให้ผู้ใช้รายนี้ <F8>,SCUSER1,รอเทียบ
+SCUSER.SCN,ข้อมูล และเมนูที่อนุญาตให้กลุ่มของผู้ใช้ <F7>,SCUSER2,รอเทียบ
+Stfix.scn,รายการคลังสินค้า <F8> รายการล๊อตสินค้า <F7>,STFIX_1,รอเทียบ
+Stfix.scn,รายการเคลื่อนไหวของสินค้า (สต๊อกการ์ด) <Ctrl+F7>,STFIX_2,รอเทียบ
+Stmas.Scn,รายละเอียด,STMAS_1,รอเทียบ
+Stmas.Scn,คลังสินค้า <F8>,STMAS_2,รอเทียบ
+Stmas.Scn,ล๊อตสินค้ายกมา <F7>,STMAS_3,รอเทียบ
+Stmas.Scn,ฟิลด์เพิ่มเติม,STMAS_4,รอเทียบ
+STTRN4.SCN,รายการสินค้า <F8>,STCRD4,รอเทียบ
+STTRN4.SCN,รายละเอียดรายการสินค้าเพิ่มเติม <Ctrl+F8>,STCRD4JB,รอเทียบ
+STTRN5.SCN,รายการสินค้า <F8>,STCRD5,รอเทียบ
+STTRN5L.SCN,รายการสินค้า <F8>,STCRD5,รอเทียบ
+STTRN6.SCN,รายการสินค้า <F8>,STCRD6,รอเทียบ
+STTRN6.SCN,รายละเอียดรายการสินค้าเพิ่มเติม <Ctrl+F8>,STCRD6JB,รอเทียบ
+STTRN8.SCN,รายการสินค้า <F8>,STCRD6,รอเทียบ
+STTRN8.SCN,รายละเอียดรายการสินค้าเพิ่มเติม <Ctrl+F8>,STCRD6JB,รอเทียบ

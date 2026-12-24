@@ -1,0 +1,237 @@
+﻿XML ID,เมนู Odoo,โมเดล
+account.account_account_menu,Accounting,
+account.account_analytic_def_account,Analytic Accounts,account.analytic.account
+account.account_analytic_plan_menu,Analytic Plans,account.analytic.plan
+account.account_audit_trail_menu,Audit Trail,mail.message
+account.account_banks_menu,Banks,
+account.account_invoicing_menu,Invoicing,
+account.account_management_menu,Management,
+account.account_report_folder,Reporting,
+account.account_reports_legal_statements_menu,Statement Reports,
+account.account_reports_management_menu,Management,
+account.account_reports_partners_reports_menu,Partner Reports,
+account.action_account_reconcile_model_menu,Reconciliation Models,account.reconcile.model
+account.menu_account_config,Settings,res.config.settings
+account.menu_account_customer,Customers,res.partner
+account.menu_account_supplier,Vendors,res.partner
+account.menu_action_account_bank_journal_form,Add a Bank Account,
+account.menu_action_account_fiscal_position_form,Fiscal Positions,account.fiscal.position
+account.menu_action_account_form,Chart of Accounts,account.account
+account.menu_action_account_invoice_report_all,Invoice Analysis,account.invoice.report
+account.menu_action_account_journal_form,Journals,account.journal
+account.menu_action_account_journal_group_list,Multi-Ledger,account.journal.group
+account.menu_action_account_moves_all,Journal Items,account.move.line
+account.menu_action_account_payments_payable,Payments,account.payment
+account.menu_action_account_payments_receivable,Payments,account.payment
+account.menu_action_analytic_lines_tree,Analytic Items,account.analytic.line
+account.menu_action_analytic_reporting,Analytic Report,account.analytic.line
+account.menu_action_currency_form,Currencies,res.currency
+account.menu_action_incoterm_open,Incoterms,account.incoterms
+account.menu_action_move_in_invoice_type,Bills,account.move
+account.menu_action_move_in_receipt_type,Receipts,account.move
+account.menu_action_move_in_refund_type,Refunds,account.move
+account.menu_action_move_journal_line_form,Journal Entries,account.move
+account.menu_action_move_out_invoice_type,Invoices,account.move
+account.menu_action_move_out_receipt_type,Receipts,account.move
+account.menu_action_move_out_refund_type,Credit Notes,account.move
+account.menu_action_payment_term_form,Payment Terms,account.payment.term
+account.menu_action_rounding_form_view,Cash Roundings,account.cash.rounding
+account.menu_action_secure_entries,Secure Entries,account.secure.entries.wizard
+account.menu_action_tax_form,Taxes,account.tax
+account.menu_action_tax_group,Tax Groups,account.tax.group
+account.menu_analytic__distribution_model,Analytic Distribution Models,account.analytic.distribution.model
+account.menu_analytic_accounting,Analytic Accounting,
+account.menu_board_journal_1,Dashboard,account.journal
+account.menu_finance,Invoicing,
+account.menu_finance_configuration,Configuration,
+account.menu_finance_entries,Accounting,
+account.menu_finance_payables,Vendors,
+account.menu_finance_receivables,Customers,
+account.menu_finance_reports,Reporting,
+account.menu_product_product_categories,Product Categories,product.category
+account.product_product_menu_purchasable,Products,product.template
+account.product_product_menu_sellable,Products,product.template
+account.root_payment_menu,Online Payments,
+account_payment.payment_method_menu,Payment Methods,payment.method
+account_payment.payment_provider_menu,Payment Providers,payment.provider
+account_payment.payment_token_menu,Payment Tokens,payment.token
+account_payment.payment_transaction_menu,Payment Transactions,payment.transaction
+base.ir_config_menu,System Parameters,ir.config_parameter
+base.ir_cron_trigger_menu,Scheduled Actions Triggers,ir.cron.trigger
+base.ir_default_menu,User-defined Defaults,ir.default
+base.ir_logging_all_menu,Logging,ir.logging
+base.ir_model_constraint_menu,Model Constraints,ir.model.constraint
+base.ir_model_data_menu,External Identifiers,ir.model.data
+base.ir_model_model_fields,Fields,ir.model.fields
+base.ir_model_model_fields_selection,Fields Selection,ir.model.fields.selection
+base.ir_model_model_menu,Models,ir.model
+base.ir_model_relation_menu,ManyToMany Relations,ir.model.relation
+base.menu_action_asset,Assets,ir.asset
+base.menu_action_attachment,Attachments,ir.attachment
+base.menu_action_res_company_form,Companies,res.company
+base.menu_action_res_groups,Groups,res.groups
+base.menu_action_res_users,Users,res.users
+base.menu_action_rule,Record Rules,ir.rule
+base.menu_action_ui_view,Views,ir.ui.view
+base.menu_action_ui_view_custom,Customized Views,ir.ui.view.custom
+base.menu_action_user_device,User Devices,res.device
+base.menu_administration,Settings,
+base.menu_administration_shortcut,Custom Shortcuts,
+base.menu_apps,Apps,
+base.menu_automation,Automation,
+base.menu_config,General Settings,
+base.menu_custom,Technical,
+base.menu_decimal_precision_form,Decimal Accuracy,decimal.precision
+base.menu_email,Email,
+base.menu_grant_menu_access,Menu Items,ir.ui.menu
+base.menu_ir_access_act,Access Rights,ir.model.access
+base.menu_ir_action_report,Reports,ir.actions.report
+base.menu_ir_action_window,Window Actions,ir.actions.act_window
+base.menu_ir_actions_todo_form,Configuration Wizards,ir.actions.todo
+base.menu_ir_client_actions_report,Client Actions,ir.actions.client
+base.menu_ir_cron_act,Scheduled Actions,ir.cron
+base.menu_ir_embedded_action,Embedded Actions,ir.embedded.actions
+base.menu_ir_filters,User-defined Filters,ir.filters
+base.menu_ir_profile,Profiling,ir.profile
+base.menu_ir_property,Parameters,
+base.menu_ir_sequence_actions,Actions,ir.actions.actions
+base.menu_ir_sequence_form,Sequences,ir.sequence
+base.menu_mail_servers,Outgoing Mail Servers,ir.mail_server
+base.menu_management,Apps,
+base.menu_module_tree,Main Apps,ir.module.module
+base.menu_res_lang_act_window,Languages,res.lang
+base.menu_security,Security,
+base.menu_server_action,Server Actions,ir.actions.server
+base.menu_tests,Tests,
+base.menu_theme_store,Theme Store,
+base.menu_third_party,Third-Party Apps,
+base.menu_translation,Translations,
+base.menu_translation_app,Application Terms,
+base.menu_translation_export,Import / Export,
+base.menu_users,Users & Companies,
+base.menu_view_base_import_language,Import Translation,base.language.import
+base.menu_view_base_module_update,Update Apps List,base.module.update
+base.menu_view_base_module_upgrade,Apply Scheduled Upgrades,base.module.upgrade
+base.menu_wizard_lang_export,Export Translation,base.language.export
+base.next_id_2,User Interface,
+base.next_id_5,Sequences & Identifiers,
+base.next_id_6,Actions,
+base.next_id_9,Database Structure,
+base.paper_format_menuitem,Paper Format,report.paperformat
+base.reporting_menuitem,Reporting,
+base.reports_menuitem,Reports,ir.actions.report
+base.theme_store,Theme Store,
+base_import_module.menu_view_base_module_import,Import Module,base.import.module
+base_setup.menu_config,General Settings,res.config.settings
+contacts.menu_action_res_bank_form,Banks,res.bank
+contacts.menu_action_res_partner_bank_form,Bank Accounts,res.partner.bank
+contacts.menu_config_bank_accounts,Bank Accounts,
+contacts.menu_contacts,Contacts,
+contacts.menu_country_group,Country Group,res.country.group
+contacts.menu_country_partner,Countries,res.country
+contacts.menu_country_state_partner,Fed. States,res.country.state
+contacts.menu_localisation,Localization,
+contacts.menu_partner_category_form,Contact Tags,res.partner.category
+contacts.menu_partner_title_contact,Contact Titles,res.partner.title
+contacts.res_partner_industry_menu,Industries,res.partner.industry
+contacts.res_partner_menu_config,Configuration,
+contacts.res_partner_menu_contacts,Contacts,res.partner
+digest.digest_menu,Digest Emails,digest.digest
+digest.digest_tip_menu,Digest Tips,digest.tip
+express_desktop.desktop,Express Desktop,
+iap.iap_account_menu,IAP Accounts,iap.account
+iap.iap_root_menu,IAP,
+mail.discuss_channel_member_menu,Channels/Members,discuss.channel.member
+mail.discuss_channel_menu_settings,Channels,discuss.channel
+mail.discuss_channel_rtc_session_menu,RTC sessions,discuss.channel.rtc.session
+mail.discuss_gif_favorite_menu,GIF favorite,discuss.gif.favorite
+mail.ice_servers_menu,ICE servers,mail.ice.server
+mail.mail_alias_domain_menu,Alias Domains,mail.alias.domain
+mail.mail_alias_menu,Aliases,mail.alias
+mail.mail_blacklist_menu,Email Blacklist,mail.blacklist
+mail.mail_gateway_allowed_menu,Mail Gateway Allowed,mail.gateway.allowed
+mail.mail_guest_menu,Guests,mail.guest
+mail.mail_link_preview_menu,Link Previews,mail.link.preview
+mail.mail_menu_technical,Discuss,
+mail.mail_message_reaction_menu,Message Reactions,mail.message.reaction
+mail.mail_message_schedule_menu,Scheduled Messages,mail.message.schedule
+mail.mail_notification_menu,Notifications,mail.notification
+mail.menu_action_fetchmail_server_tree,Incoming Mail Servers,fetchmail.server
+mail.menu_call_settings,Voice & Video,
+mail.menu_canned_responses,Canned Responses,mail.canned.response
+mail.menu_configuration,Configuration,
+mail.menu_email_followers,Followers,mail.followers
+mail.menu_email_templates,Email Templates,mail.template
+mail.menu_mail_activities,Activity Overview,mail.activity
+mail.menu_mail_activities_section,Activities,
+mail.menu_mail_activity_plan,Activity Plans,mail.activity.plan
+mail.menu_mail_activity_type,Activity Types,mail.activity.type
+mail.menu_mail_mail,Emails,mail.mail
+mail.menu_mail_message,Messages,mail.message
+mail.menu_mail_tracking_value,Tracking Values,mail.tracking.value
+mail.menu_message_subtype,Subtypes,mail.message.subtype
+mail.menu_notification_settings,Notifications,
+mail.menu_root_discuss,Discuss,
+mail.res_users_settings_menu,User Settings,res.users.settings
+onboarding.menu_onboarding,Onboardings,onboarding.onboarding
+onboarding.menu_onboarding_step,Onboardings Steps,onboarding.onboarding.step
+phone_validation.phone_blacklist_menu,Phone Blacklist,phone.blacklist
+phone_validation.phone_menu_main,Phone / SMS,
+privacy_lookup.pricacy_log_menu,Privacy Logs,privacy.log
+privacy_lookup.privacy_menu,Privacy,
+resource.menu_resource_calendar,Working Schedules,resource.calendar
+resource.menu_resource_config,Resource,
+resource.menu_resource_resource,Resources,resource.resource
+resource.menu_view_resource_calendar_leaves_search,Resource Time Off,resource.calendar.leaves
+sms.sms_sms_menu,SMS,sms.sms
+sms.sms_template_menu,SMS Templates,sms.template
+snailmail.menu_snailmail_letters,Snailmail Letters,snailmail.letter
+spreadsheet_dashboard.spreadsheet_dashboard_menu_configuration,Configuration,
+spreadsheet_dashboard.spreadsheet_dashboard_menu_configuration_dashboards,Dashboards,spreadsheet.dashboard.group
+spreadsheet_dashboard.spreadsheet_dashboard_menu_dashboard,Dashboards,
+spreadsheet_dashboard.spreadsheet_dashboard_menu_root,Dashboards,
+stock.in_picking,Receipts,
+stock.int_picking,Internal,
+stock.menu_action_inventory_tree,Physical Inventory,
+stock.menu_action_location_form,Locations,stock.location
+stock.menu_action_production_lot_form,Lots / Serial Numbers,stock.lot
+stock.menu_action_rules_form,Rules,stock.rule
+stock.menu_action_warehouse_form,Warehouses,stock.warehouse
+stock.menu_attribute_action,Attributes,product.attribute
+stock.menu_delivery,Delivery,
+stock.menu_package,Packages,stock.quant.package
+stock.menu_packaging_types,Package Types,stock.package.type
+stock.menu_pickingtype,Operations Types,stock.picking.type
+stock.menu_procurement_compute,Procurement: run scheduler,
+stock.menu_product_category_config_stock,Product Categories,product.category
+stock.menu_product_in_config_stock,Products,
+stock.menu_product_packagings,Product Packagings,product.packaging
+stock.menu_product_stock,Stock,product.product
+stock.menu_product_variant_config_stock,Products,product.template
+stock.menu_putaway,Putaway Rules,stock.putaway.rule
+stock.menu_reordering_rules_replenish,Replenishment,
+stock.menu_routes_config,Routes,stock.route
+stock.menu_stock_adjustments,Adjustments,
+stock.menu_stock_config_settings,Configuration,
+stock.menu_stock_general_settings,Settings,res.config.settings
+stock.menu_stock_inventory_control,Products,
+stock.menu_stock_procurement,Procurement,
+stock.menu_stock_root,Inventory,
+stock.menu_stock_scrap,Scrap,stock.scrap
+stock.menu_stock_transfers,Transfers,
+stock.menu_stock_unit_measure_stock,Units of Measure,
+stock.menu_stock_uom_categ_form_action,UoM Categories,uom.category
+stock.menu_stock_warehouse_mgmt,Operations,
+stock.menu_storage_categoty_config,Storage Categories,stock.storage.category
+stock.menu_valuation,Locations,
+stock.menu_warehouse_config,Warehouse Management,
+stock.menu_warehouse_report,Reporting,
+stock.menu_wms_barcode_nomenclature_all,Barcode Nomenclatures,barcode.nomenclature
+stock.out_picking,Deliveries,
+stock.product_product_menu,Product Variants,product.product
+stock.product_uom_menu,Units of Measures,
+stock.stock_move_line_menu,Moves History,stock.move.line
+stock.stock_move_menu,Moves Analysis,stock.move
+stock.stock_picking_type_menu,Overview,stock.picking.type
+stock_account.menu_valuation,Valuation,stock.valuation.layer
+web_tour.menu_tour_action,Tours,web_tour.tour

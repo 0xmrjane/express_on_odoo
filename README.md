@@ -2,6 +2,8 @@
 
 [Desktop preview / ภาพหน้าจอ](#desktop) · [Quick start / เริ่มใช้งาน](#start) · [Lab guide / คู่มือทดสอบ](docs/lab.md) · [Roadmap / แผนพัฒนา](PLAN.md)
 
+[ตรวจความครอบคลุม Express Demo](docs/features/README.md) · [รายการที่ยังขาดและรอทดสอบ](docs/features/gaps.md)
+
 ## Overview / ภาพรวม
 
 **Express on Odoo** imports customers, vendors, products, draft invoices and opening stock from Express DBF snapshots into an isolated Odoo 18 database. The Thai desktop lets you check an invoice, look up stock in another tab and return to the same filtered list.

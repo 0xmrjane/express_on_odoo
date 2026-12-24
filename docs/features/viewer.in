@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Express Demo → Odoo 18 | ตรวจขอบเขตงาน</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 Tahoma,sans-serif;background:#f3f6fa;color:#122d43;margin:3vw}
+h1{font-size:clamp(22px,3vw,36px);margin:.25em 0}small{color:#356177}section,nav{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+article{flex:1 1 180px;border-top:4px solid #00796e;background:white;padding:14px;border-radius:8px}b{display:block;font-size:25px}
+input,select,button{font:inherit;border:1px solid #96aeb9;background:white;padding:8px;border-radius:6px;max-width:100%}input{flex:1 1 210px}
+button{background:#114364;color:white;cursor:pointer}div{overflow:auto;max-height:63vh;margin-top:8px}
+table{border-spacing:0;width:100%;font-size:14px;background:white}td,th{text-align:left;padding:10px;border-bottom:1px solid #dce6ee;min-width:85px;max-width:340px;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#16374f;color:white;white-space:nowrap}tr:hover{background:#f0faf9}
+td:nth-child(4){min-width:170px}td.good{color:#007367;font-weight:bold}td.gap{color:#ac4208}a{color:#005d8b}
+</style>
+<small>EXPRESS DEMO · ODOO 18 COMMUNITY · 24 ธ.ค. 2569</small>
+<h1>ตรวจความครอบคลุมของ Express Desktop</h1>
+<section id="stats"></section>
+<p>คิดจากคำสั่งทั้งหมด คำสั่งที่มีหลักฐานอาจรองรับเพียงบางขั้นตอน ยังต้องทดสอบเทียบ Demo ก่อนนับว่าครบ</p>
+<nav><select id="dataset" aria-label="ชุดข้อมูล"></select><select id="group" aria-label="หมวด"></select>
+<select id="status" aria-label="สถานะ"></select><input id="q" type="search" placeholder="ค้นหาเมนู รหัส ฟิลด์ หรือโมเดล" aria-label="ค้นหา">
+<button id="clear">ล้างตัวกรอง</button></nav>
+<output id="count"></output><div><table><thead></thead><tbody></tbody></table></div>
+<script>
+const db=/*DATA*/;
+const $=id=>document.getElementById(id),ds=$('dataset'),g=$('group'),s=$('status'),q=$('q'),menus=db['คำสั่ง'][1];
+function put(parent,tag,text){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+for(const [label,levels] of [['เทียบครบ',['ครบ']],['ทำงานหลักได้',['งานหลัก','ครบ']],['พบหลักฐานรวมบางส่วน',['งานหลัก','บางส่วน','ครบ']],['ยังไม่มีหลักฐานใน Desktop',['รอเทียบ','ยังไม่พบ']]]){
+ const n=menus.filter(r=>levels.includes(r[4])).length;
+ const card=put($('stats'),'article',label);put(card,'b',(100*n/menus.length).toFixed(2)+'%');put(card,'small',n+' / '+menus.length+' คำสั่ง')
+}
+function options(e,values){e.replaceChildren(...values.map(v=>new Option(v,v)));e.hidden=values.length<2}
+options(ds,Object.keys(db));
+function init(){
+ const [h,rows]=db[ds.value];q.value='';
+ for(const [e,label] of [[g,'หมวด'],[s,'สถานะ']]){
+  const i=h.indexOf(label);options(e,['ทุก'+label,...(i<0?[]:new Set(rows.map(r=>r[i])))])
+ }
+ draw()
+}
+function draw(){
+ const [h,rows]=db[ds.value],needle=q.value.trim().toLowerCase();
+ const hits=rows.filter(r=>(!g.selectedIndex||r[h.indexOf('หมวด')]===g.value)&&(!s.selectedIndex||r[h.indexOf('สถานะ')]===s.value)&&r.join(' ').toLowerCase().includes(needle));
+ $('count').textContent='แสดง '+hits.length+' จาก '+rows.length+' รายการ';
+ const head=document.querySelector('thead'),body=document.querySelector('tbody');head.replaceChildren();body.replaceChildren();
+ const tr=put(head,'tr','');for(const v of h)put(tr,'th',v);
+ for(const r of hits){const row=put(body,'tr','');for(const v of r){
+  const cell=put(row,'td',v||'—');
+  if(/^verify_[a-z_]+\.py$/.test(v)){cell.textContent='';put(cell,'a',v).href='https://github.com/0xmrjane/express_on_odoo/blob/138ef66/'+v}
+  if(['งานหลัก','ครบ'].includes(v))cell.className='good';if(v==='ยังไม่พบ')cell.className='gap'
+ }}
+}
+ds.onchange=init;g.onchange=s.onchange=q.oninput=draw;$('clear').onclick=init;init()
+</script></html>
